@@ -76,6 +76,17 @@ internal fun MotifNavigation(model: PlayerViewModel, preferences: Preferences) {
     val back: () -> Unit = { nav.navigateUp() }
     val playlist: (Long) -> Unit = { nav.navigate(Playlist(it)) { launchSingleTop = true } }
     LaunchedEffect(model) { model.connect() }
+    LaunchedEffect(model, nav) {
+        for (saved in model.playlistLink.results) {
+            val destination = nav.currentDestination
+            if (destination?.hasRoute<Transfers>() == true) {
+                nav.navigate(Playlist(saved.key)) { popUpTo<Transfers> { inclusive = true } }
+            } else if (destination?.hasRoute<Browse>() == true && nav.currentBackStackEntry?.toRoute<Browse>()?.section == Tab.Home.id) {
+                playlist(saved.key)
+            } else model.notify("Playlist saved in Library")
+            if (saved.skipped > 0) model.notify("Skipped ${saved.skipped} unavailable entries")
+        }
+    }
     PrefetchLyrics(model.playback)
     WithPlayer(model, nav) {
         Routes(nav, model, preferences, playlist, back)
@@ -105,6 +116,7 @@ private fun Routes(
                     onImport = { nav.navigate(Transfers) },
                     onDownloads = { nav.navigate(Downloads) },
                     onPlaylist = playlist,
+                    linkCard = { PlaylistLinkCard(model.playlistLink) },
                 )
             }
         }
@@ -115,9 +127,12 @@ private fun Routes(
         composable<Lyrics> { LyricsScreen(model.playback, back) }
         composable<Audio> { AudioScreen(back) }
         composable<Transfers> {
-            ImportScreen(model.library, onPlaylist = { id ->
+            val open: (Long) -> Unit = { id ->
                 nav.navigate(Playlist(id)) { popUpTo<Transfers> { inclusive = true } }
-            }, onBack = back)
+            }
+            ImportScreen(model.library, onPlaylist = open, onBack = back) {
+                PlaylistLinkCard(model.playlistLink)
+            }
         }
         composable<Downloads> { DownloadsScreen(back) }
         composable<Settings> {
@@ -131,6 +146,15 @@ private fun WithPlayer(model: PlayerViewModel, nav: NavHostController, content: 
     var expanded by rememberSaveable { mutableStateOf(false) }
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
+    LaunchedEffect(model, nav) {
+        for (request in model.importRequests) {
+            expanded = false
+            nav.navigate(Transfers) {
+                popUpTo(Browse(Tab.Home.id))
+                launchSingleTop = true
+            }
+        }
+    }
     LaunchedEffect(model, nav) {
         for (request in model.playerRequests) {
             val active = withTimeoutOrNull(5_000) { model.playback.state.first { it.current != null } }

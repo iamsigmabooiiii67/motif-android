@@ -58,6 +58,7 @@ import app.motif.designsystem.Sleeve
 import app.motif.library.Library
 import app.motif.library.MusicScanner
 import app.motif.library.Track
+import app.motif.library.youtubeId
 import app.motif.playback.Playback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
@@ -73,13 +74,14 @@ fun BrowseScreen(
     onImport: () -> Unit,
     onDownloads: () -> Unit,
     onPlaylist: (Long) -> Unit,
+    linkCard: @Composable () -> Unit,
 ) {
     key(section) {
         MusicPage(library, playback, onPlaylist) { actions ->
             when (section) {
                 "search" -> SearchScreen(actions)
                 "library" -> LibraryScreen(actions, rememberMusicAccess(scanner, actions), onPlaylist)
-                else -> HomeScreen(actions, rememberMusicAccess(scanner, actions), onSettings, onImport, onDownloads, onPlaylist)
+                else -> HomeScreen(actions, rememberMusicAccess(scanner, actions), onSettings, onImport, onDownloads, onPlaylist, linkCard)
             }
         }
     }
@@ -95,33 +97,39 @@ private fun HomeScreen(
     onImport: () -> Unit,
     onDownloads: () -> Unit,
     onPlaylist: (Long) -> Unit,
+    linkCard: @Composable () -> Unit,
 ) {
     val music by remember(actions.library) {
         actions.library.tracks.map { tracks ->
             val shelf = if (tracks.any { it.lastPlayed > 0 }) SmartList.History else SmartList.Recent
-            HomeMusic(tracks, shelf, shelf.select(tracks).take(8))
+            HomeMusic(tracks.filter { it.youtubeId == null }, shelf, shelf.select(tracks).take(8))
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(initialValue = null)
     val playlists by actions.library.playlists.collectAsStateWithLifecycle(initialValue = emptyList())
     val songs = music?.songs.orEmpty()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding) {
         item("wordmark") { Wordmark(onSettings) }
-        item("collection") { CollectionHero(songs, actions, access) }
+        item("link") { linkCard() }
+        if (playlists.isNotEmpty()) playlistRows(playlists, actions, onPlaylist)
         item("shortcuts") {
             SectionTitle("Quick access", Modifier.padding(top = 22.dp, bottom = 12.dp))
             Shortcuts(onImport, onDownloads)
         }
-        if (songs.isEmpty() || access.denied) item("access") { Box(Modifier.padding(top = 12.dp)) { ScanOptions(access) } }
-        else access.status?.takeIf(String::isNotBlank)?.let { status -> item("scan") { ScanStatus(status) } }
         music?.takeIf { it.recent.isNotEmpty() }?.let { home ->
             item("recent") { RecentSongs(home, actions) { onPlaylist(home.shelf.id) } }
             item("favorites") { SmartRow(SmartList.Favorites, onPlaylist) }
             item("most-played") { SmartRow(SmartList.MostPlayed, onPlaylist) }
         }
-        playlistRows(playlists, actions, onPlaylist)
-        if (songs.isNotEmpty() && !access.denied) {
-            item("access") { Box(Modifier.padding(top = 12.dp)) { ScanOptions(access, showStatus = false) } }
+        if (playlists.isEmpty()) playlistRows(playlists, actions, onPlaylist)
+        item("collection") {
+            Spacer(Modifier.height(12.dp))
+            if (songs.isNotEmpty()) CollectionHero(songs, actions, access)
+            else {
+                SectionTitle("On this device", Modifier.padding(bottom = 12.dp))
+                FileButtons(access)
+            }
         }
+        item("access") { Box(Modifier.padding(top = 12.dp)) { ScanOptions(access) } }
     }
 }
 

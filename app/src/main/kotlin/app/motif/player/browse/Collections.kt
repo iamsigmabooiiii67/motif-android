@@ -3,6 +3,7 @@ package app.motif.player.browse
 import app.motif.library.Entry
 import app.motif.library.Library
 import app.motif.library.Track
+import app.motif.library.youtubeId
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,7 @@ internal fun Track.asEntry() = Entry(
     durationMs = durationMs,
     isrc = isrc,
     artwork = artwork,
+    link = uri.takeIf { youtubeId != null },
     trackId = id,
 )
 

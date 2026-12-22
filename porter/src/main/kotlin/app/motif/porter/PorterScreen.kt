@@ -84,8 +84,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private const val RELEASES = "https://github.com/iamsigmabooiiii67/motif-android/releases"
 private val youtubeHosts = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
-private val playlistId = Regex("[A-Za-z0-9_-]{1,128}")
-private val accountPlaylists = setOf("WL", "LL", "LM")
+private val playlistId = Regex("(?:PL|EC|OLAK5uy_)[A-Za-z0-9_-]{10,64}")
 private val actionSize = Modifier.fillMaxWidth().heightIn(min = 52.dp)
 
 private fun playlistUrl(input: String): String? {
@@ -99,8 +98,12 @@ private fun playlistUrl(input: String): String? {
     if (uri.host == null || uri.rawUserInfo != null) return null
     val url = text.toHttpUrlOrNull() ?: return null
     if (!url.isHttps || url.port != 443 || url.host !in youtubeHosts) return null
+    val path = uri.rawPath.removeSuffix("/")
+    if (url.host == "youtu.be") {
+        if (!Regex("/[A-Za-z0-9_-]{11}").matches(path)) return null
+    } else if (path != "/playlist" && path != "/watch") return null
     val id = url.queryParameterValues("list").singleOrNull() ?: return null
-    if (!playlistId.matches(id) || id in accountPlaylists) return null
+    if (!playlistId.matches(id)) return null
     return "https://www.youtube.com/playlist?list=$id"
 }
 
@@ -181,7 +184,7 @@ internal fun PorterScreen(
                         },
                     )
                     Button(onClick = ::submit, modifier = Modifier.padding(top = 16.dp).then(actionSize)) {
-                        Text("Preview in Motif", style = MaterialTheme.typography.titleMedium)
+                        Text("Open in Motif", style = MaterialTheme.typography.titleMedium)
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.padding(start = 8.dp))
                     }
                     Text(
@@ -211,7 +214,7 @@ private fun PlayerRequired(open: (String) -> Boolean, dismiss: () -> Unit) {
             if (browserMissing) {
                 SelectionContainer { Text("Copy this address into a browser to get the Motif player APK:\n\n$RELEASES") }
             } else {
-                Text("Install the Motif player APK from GitHub Releases, then try again to preview and save your playlist.")
+                Text("Install the Motif player APK from GitHub Releases, then try again to save your playlist.")
             }
         },
         confirmButton = {

@@ -63,7 +63,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ImportScreen(library: Library, onPlaylist: (Long) -> Unit, onBack: () -> Unit) {
+fun ImportScreen(
+    library: Library,
+    onPlaylist: (Long) -> Unit,
+    onBack: () -> Unit,
+    linkCard: @Composable () -> Unit,
+) {
     val context = LocalContext.current.applicationContext
     val model: ImportViewModel = viewModel { ImportViewModel(context, library) }
     val state by model.state.collectAsStateWithLifecycle()
@@ -84,7 +89,7 @@ fun ImportScreen(library: Library, onPlaylist: (Long) -> Unit, onBack: () -> Uni
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             }
             when (val ui = state) {
-                ImportUi.Sources -> Sources(model) { picker.launch(arrayOf("*/*")) }
+                ImportUi.Sources -> Sources(model, linkCard) { picker.launch(arrayOf("*/*")) }
                 is ImportUi.Working -> Working(ui)
                 is ImportUi.Failed -> Failed(ui, model)
                 is ImportUi.Reviewing -> key(ui.review.playlist.source, ui.review.queue.position) {
@@ -100,7 +105,7 @@ private val contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.d
 private val wideButton = Modifier.fillMaxWidth().heightIn(min = 48.dp)
 
 @Composable
-private fun Sources(model: ImportViewModel, onFiles: () -> Unit) {
+private fun Sources(model: ImportViewModel, linkCard: @Composable () -> Unit, onFiles: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var songs by remember { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
@@ -108,7 +113,8 @@ private fun Sources(model: ImportViewModel, onFiles: () -> Unit) {
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.primaryContainer) {
+        linkCard()
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainer) {
             Column(
                 Modifier.fillMaxWidth().drawBehind {
                     val center = Offset(size.width * 1.08f, 12.dp.toPx())

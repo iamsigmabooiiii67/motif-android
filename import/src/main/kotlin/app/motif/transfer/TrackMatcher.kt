@@ -2,6 +2,7 @@ package app.motif.transfer
 
 import app.motif.library.Entry
 import app.motif.library.Track
+import app.motif.library.youtubeId
 import java.text.Normalizer
 import kotlin.math.abs
 
@@ -42,8 +43,8 @@ private class IndexedTrack(val track: Track) {
 
 /** Reused across all entries, including manual lookups. Only the manual search scans the library. */
 internal class TrackMatcher(tracks: List<Track>) {
-    private val indexed = tracks.map(::IndexedTrack)
-    private val byId = tracks.associateBy(Track::id)
+    private val indexed = tracks.filter { it.youtubeId == null }.map(::IndexedTrack)
+    private val byId = indexed.associate { it.track.id to it.track }
     private val byIsrc = indexed.filter { it.isrc != null }.groupBy { it.isrc }
     private val byTitle = indexed.groupBy { it.title }
     private val byBase = indexed.groupBy { baseTitle(it.track.title) }
@@ -78,7 +79,7 @@ internal class TrackMatcher(tracks: List<Track>) {
             val sameArtist = artist.isNotEmpty() && song.artist == artist
             val sameTitle = title.isNotEmpty() && song.title == title
             val sameFile = !filename.isNullOrEmpty() && song.filename == filename
-            val samePath = sameFile && path != null && (path == song.path ||
+            val samePath = sameFile && (path == song.path ||
                 ('/' in path && song.path.endsWith("/$path")) || ('/' in song.path && path.endsWith("/${song.path}")))
             val diff = if (entry.durationMs > 0 && song.track.durationMs > 0) {
                 abs(entry.durationMs - song.track.durationMs)

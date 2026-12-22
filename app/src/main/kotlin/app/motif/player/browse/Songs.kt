@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.motif.library.Library
 import app.motif.library.Track
+import app.motif.library.youtubeId
 import app.motif.playback.Playback
 import app.motif.playback.PlaybackState
 import coil3.compose.AsyncImage
@@ -246,8 +247,8 @@ internal fun SongRow(
     val colors = MaterialTheme.colorScheme
     val state = actions.state.value
     val current = state.current?.id == track.id
-    val subtitle = remember(track.artist, track.durationMs) {
-        listOf(track.artist.ifBlank { "Unknown artist" }, duration(track.durationMs))
+    val subtitle = remember(track.id, track.artist, track.durationMs) {
+        listOf(track.artist.ifBlank { "Unknown artist" }, duration(track.durationMs), if (track.youtubeId != null) "YouTube" else "")
             .filter(String::isNotBlank).joinToString(" · ")
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

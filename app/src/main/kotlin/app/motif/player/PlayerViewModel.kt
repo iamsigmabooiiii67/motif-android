@@ -41,18 +41,15 @@ private val Context.options by preferencesDataStore(
 )
 private val themeKey = stringPreferencesKey("theme")
 private val dynamicKey = booleanPreferencesKey("dynamic")
-private val welcomeKey = booleanPreferencesKey("welcomed")
 
 internal data class Preferences(
     val mode: ThemeMode = ThemeMode.System,
     val dynamic: Boolean = false,
-    val welcomed: Boolean = false,
 )
 
 private fun StorePreferences.readPreferences() = Preferences(
     mode = ThemeMode.entries.find { it.name == this[themeKey] } ?: ThemeMode.System,
     dynamic = this[dynamicKey] ?: false,
-    welcomed = this[welcomeKey] ?: false,
 )
 
 @HiltViewModel
@@ -68,6 +65,9 @@ internal class PlayerViewModel @Inject constructor(
     private val busy = MutableStateFlow(false)
     val transferring: StateFlow<Boolean> = busy
     val library = Library.get(context)
+    val playlistLink = PlaylistLink(context, library, viewModelScope)
+    private val imports = Channel<Unit>(Channel.CONFLATED)
+    val importRequests: ReceiveChannel<Unit> = imports
     val scanner = MusicScanner(context, library)
     val playback = Playback(context)
     private var started = false
@@ -90,6 +90,13 @@ internal class PlayerViewModel @Inject constructor(
     }
 
     fun openPlayer() { expand.trySend(Unit) }
+    fun notify(text: String) { feedback.trySend(text) }
+
+    fun sharePlaylist(text: String) {
+        if (playlistLink.receive(text)) imports.trySend(Unit)
+        else feedback.trySend("Share a public YouTube or YouTube Music playlist link.")
+    }
+
     fun clearLyrics() {
         viewModelScope.launch {
             try {
@@ -101,7 +108,6 @@ internal class PlayerViewModel @Inject constructor(
         }
     }
 
-    fun welcome() = change { it.copy(welcomed = true) }
     fun setTheme(theme: ThemeMode) = change { it.copy(mode = theme) }
     fun setDynamic(enabled: Boolean) = change { it.copy(dynamic = enabled) }
 
@@ -112,7 +118,6 @@ internal class PlayerViewModel @Inject constructor(
                     val next = update(data.readPreferences())
                     data[themeKey] = next.mode.name
                     data[dynamicKey] = next.dynamic
-                    data[welcomeKey] = next.welcomed
                 }
             } catch (_: IOException) {
                 feedback.send("Couldn't save settings. Check storage and try again.")
@@ -141,6 +146,7 @@ internal class PlayerViewModel @Inject constructor(
 
     override fun onCleared() {
         playback.release()
+        imports.close()
         expand.close()
         feedback.close()
     }

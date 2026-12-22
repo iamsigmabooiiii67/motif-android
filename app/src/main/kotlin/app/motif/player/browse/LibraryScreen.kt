@@ -201,7 +201,12 @@ internal fun LazyListScope.playlistRows(lists: List<Playlist>, actions: SongActi
         }
     }
     items(lists, key = { "playlist:${it.id}" }) { list ->
-        BrowseRow(list.name, if (list.source == null) null else "Imported", { onPlaylist(list.id) }) {
+        val source = when {
+            list.source == null -> null
+            list.source?.startsWith("youtube:playlist:") == true -> "YouTube · Online"
+            else -> "Imported"
+        }
+        BrowseRow(list.name, source, { onPlaylist(list.id) }) {
             Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Rounded.List, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

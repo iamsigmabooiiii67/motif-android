@@ -1,8 +1,5 @@
 <resources>
     <string name="app_name" translatable="false">Motif</string>
-    <string name="welcome_headline">Music on your terms.</string>
-    <string name="welcome_body">Play files from your phone, bring your playlists and follow every line. You choose which folders Motif can see.</string>
-    <string name="welcome_action">Open Motif</string>
     <string name="home">Home</string>
     <string name="library">Library</string>
     <string name="search">Search</string>

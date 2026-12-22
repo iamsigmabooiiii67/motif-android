@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.motif.library.Entry
 import app.motif.library.Library
 import app.motif.library.MusicScanner
+import app.motif.library.youtubeId
 import app.motif.playback.Playback
 import java.text.DateFormat
 import java.util.Date
@@ -194,8 +195,9 @@ private fun PlaylistHeader(page: PlaylistPage, smart: SmartList?, actions: SongA
         }
         when {
             page.rows.isEmpty() -> Hint(smart?.emptyMessage ?: "Add songs from your library to get started.")
-            page.missing > 0 -> Hint("${page.missing} missing. Playback and export include only songs on this device.")
+            page.missing > 0 -> Hint("${page.missing} missing. Playback and export skip unresolved songs.")
         }
+        if (page.queue.any { it.youtubeId != null }) Hint("YouTube tracks play online. This playlist saves links, not audio files.")
         if (smart == null || page.queue.isNotEmpty()) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {

@@ -3,6 +3,7 @@ package app.motif.player.browse
 import android.content.ContentResolver
 import android.net.Uri
 import app.motif.library.Track
+import app.motif.library.youtubeId
 import java.net.URI
 import java.net.URISyntaxException
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,7 @@ internal suspend fun ContentResolver.exportPlaylist(destination: Uri, tracks: Li
             ensureActive()
             val location = track.uri
             require(location.singleLine() == location)
-            require(location.startsWith('/') || Uri.parse(location).scheme in listOf("content", "file"))
+            require(track.youtubeId != null || location.startsWith('/') || Uri.parse(location).scheme in listOf("content", "file"))
             val seconds = if (track.durationMs > 0) track.durationMs / 1000L else -1L
             val title = listOf(track.artist, track.title).filter(String::isNotBlank).joinToString(" - ")
             writer.appendLine("#EXTINF:$seconds,${title.singleLine()}")

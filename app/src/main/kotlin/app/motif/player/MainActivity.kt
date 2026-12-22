@@ -53,11 +53,8 @@ class MainActivity : ComponentActivity() {
                 }
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                        when {
-                            prefs == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                            !prefs.welcomed -> Welcome(model::welcome)
-                            else -> MotifNavigation(model, prefs)
-                        }
+                        if (prefs == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
+                        else MotifNavigation(model, prefs)
                         SnackbarHost(alerts, Modifier.align(Alignment.BottomCenter))
                     }
                 }
@@ -72,6 +69,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processIntent(intent: Intent) {
-        if (intent.action == WidgetProvider.ACTION_OPEN_PLAYER) model.openPlayer()
+        when (intent.action) {
+            WidgetProvider.ACTION_OPEN_PLAYER -> model.openPlayer()
+            Intent.ACTION_SEND -> if (intent.type == "text/plain") {
+                val link = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.take(4096)?.toString() ?: return
+                model.sharePlaylist(link)
+                setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
+            }
+        }
     }
 }
