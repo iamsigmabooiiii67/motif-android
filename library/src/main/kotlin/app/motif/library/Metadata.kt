@@ -67,16 +67,28 @@ private fun requireWebLink(value: String) {
     require(!host.endsWith(".localhost") && !host.endsWith(".local") && !host.endsWith(".internal"))
 }
 
+private fun requireTrackArtwork(value: String, videoId: String?) {
+    if (videoId != null && value == youtubeArtwork(videoId)) return
+    // A user can replace the original cover with a local image.
+    requireMedia(value, mediaArt)
+}
+
 internal fun Track.validateMetadata() {
     id.checkText(MAX_FIELD, required = true)
-    requireMedia(uri, mediaAudio)
+    val videoId = if (id.startsWith(YOUTUBE_PREFIX)) {
+        require(folder == "YouTube")
+        requireNotNull(youtubeId) { "Invalid YouTube track identity." }
+    } else {
+        requireMedia(uri, mediaAudio)
+        null
+    }
     title.checkText(4096, required = true)
     artist.checkText(4096)
     album.checkText(4096)
     genre.checkText(1024)
     folder.checkText(MAX_FIELD)
     isrc?.checkText(128)
-    artwork?.let { requireMedia(it, mediaArt) }
+    artwork?.let { requireTrackArtwork(it, videoId) }
     sidecar?.let(::requireDocument)
     require(size >= 0L && durationMs in 0L..MAX_DURATION)
     require(addedAt in 0L..MAX_EPOCH && lastPlayed in 0L..MAX_EPOCH && playCount >= 0)
@@ -86,6 +98,7 @@ internal fun Track.validateMetadata() {
 internal fun Playlist.validateMetadata() {
     name.checkText(1024, required = true)
     source?.checkText(MAX_FIELD, required = true)
+    if (source?.startsWith(YOUTUBE_PLAYLIST_PREFIX) == true) require(youtubePlaylistKey.matches(source))
 }
 
 internal fun Entry.validateMetadata() {
@@ -95,6 +108,13 @@ internal fun Entry.validateMetadata() {
     isrc?.checkText(128)
     trackId?.checkText(MAX_FIELD, required = true)
     require(durationMs in 0L..MAX_DURATION)
+    if (trackId?.startsWith(YOUTUBE_PREFIX) == true) {
+        val videoId = trackId.removePrefix(YOUTUBE_PREFIX)
+        val watchUri = youtubeWatchUri(videoId)
+        require(link == null || link == watchUri)
+        artwork?.let { requireTrackArtwork(it, videoId) }
+        return
+    }
     link?.let(::requireWebLink)
     artwork?.let { if (it.startsWith("content:")) requireMedia(it, mediaArt) else requireWebLink(it) }
 }
@@ -102,8 +122,14 @@ internal fun Entry.validateMetadata() {
 internal fun String.validateSource() = checkText(MAX_FIELD, required = true)
 
 internal fun TrackSource.validateMetadata() {
-    // The empty source is reserved for individually selected files. All other keys are opaque.
+    // The empty source is reserved for individually selected files.
     if (source.isNotEmpty()) source.validateSource()
     trackId.checkText(MAX_FIELD, required = true)
+    if (trackId.startsWith(YOUTUBE_PREFIX)) {
+        require(source == YOUTUBE_FAVORITES || youtubePlaylistKey.matches(source) || youtubeLocalKey.matches(source))
+        require(youtubeIdFor(trackId, uri) != null) { "Invalid YouTube track source." }
+        return
+    }
+    require(!source.startsWith(YOUTUBE_PREFIX))
     requireMedia(uri, mediaAudio)
 }

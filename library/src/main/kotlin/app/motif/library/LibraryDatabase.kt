@@ -144,8 +144,8 @@ internal interface LibraryDao {
     @Query("SELECT id FROM playlists WHERE source = :source")
     suspend fun idForSource(source: String): Long?
 
-    @Query("SELECT EXISTS(SELECT 1 FROM playlists WHERE id = :id)")
-    suspend fun hasPlaylist(id: Long): Boolean
+    @Query("SELECT * FROM playlists WHERE id = :id")
+    suspend fun playlist(id: Long): Playlist?
 
     @Insert
     suspend fun createPlaylist(playlist: Playlist): Long
@@ -194,12 +194,24 @@ internal interface LibraryDao {
     """)
     suspend fun hasEntryGaps(): Boolean
 
+    // Restore must neither invent a visible video nor lose a membership. EXCEPT ignores repeats.
     @Query("""
+        WITH expected AS (
+            SELECT CASE WHEN p.source GLOB '$YOUTUBE_PLAYLIST_PREFIX*' THEN p.source
+                        ELSE '$YOUTUBE_LOCAL_PREFIX' || p.id END AS source, e.trackId
+              FROM playlist_entries e JOIN playlists p ON p.id = e.playlistId
+             WHERE e.trackId GLOB '$YOUTUBE_PREFIX*'
+            UNION ALL
+            SELECT '$YOUTUBE_FAVORITES', id FROM tracks WHERE favorite = 1 AND id GLOB '$YOUTUBE_PREFIX*'
+        ), actual AS (
+            SELECT source, trackId FROM track_sources WHERE trackId GLOB '$YOUTUBE_PREFIX*'
+        )
         SELECT EXISTS(
             SELECT 1 FROM tracks t
             WHERE EXISTS (SELECT 1 FROM track_sources s WHERE s.trackId = t.id)
               AND NOT EXISTS (SELECT 1 FROM track_sources s WHERE s.trackId = t.id AND s.uri = t.uri)
-        )
+        ) OR EXISTS (SELECT * FROM expected EXCEPT SELECT * FROM actual)
+          OR EXISTS (SELECT * FROM actual EXCEPT SELECT * FROM expected)
     """)
     suspend fun hasInconsistentSources(): Boolean
 }

@@ -49,6 +49,15 @@ class Library private constructor(context: Context) {
         }.flow
     }
 
+    /** Re-imports update the same playlist and its recordings in one transaction. */
+    suspend fun saveYouTubePlaylist(playlistId: String, name: String, tracks: List<Track>): Long = db.withTransaction {
+        val source = "$YOUTUBE_PLAYLIST_PREFIX$playlistId"
+        require(youtubePlaylistKey.matches(source)) { "Invalid YouTube playlist ID." }
+        val entries = tracks.youtubeEntries()
+        ingest(source, tracks)
+        savePlaylist(name, source, entries)
+    }
+
     /** Non-null import keys replace a list in place. A local list always gets a new ID. */
     suspend fun savePlaylist(name: String, source: String?, entries: List<Entry>): Long = db.withTransaction {
         val playlist = Playlist(0, name.trim(), source)
@@ -60,33 +69,59 @@ class Library private constructor(context: Context) {
             dao.renamePlaylist(existing, playlist.name)
             existing
         }
-        writeEntries(id, entries)
+        writeEntries(playlist.copy(id = id), entries)
         id
     }
 
     suspend fun replaceEntries(playlistId: Long, entries: List<Entry>) {
         db.withTransaction {
-            require(dao.hasPlaylist(playlistId)) { "Playlist no longer exists." }
-            writeEntries(playlistId, entries)
+            val playlist = requireNotNull(dao.playlist(playlistId)) { "Playlist no longer exists." }
+            writeEntries(playlist, entries)
         }
     }
 
-    private suspend fun writeEntries(playlistId: Long, entries: List<Entry>) {
-        dao.removeEntries(playlistId)
+    private suspend fun writeEntries(playlist: Playlist, entries: List<Entry>) {
+        val videos = mutableSetOf<String>()
+        dao.removeEntries(playlist.id)
         for (start in entries.indices step BATCH_SIZE) {
             currentCoroutineContext().ensureActive()
             val end = minOf(start + BATCH_SIZE, entries.size)
             dao.insertEntries((start until end).map { position ->
                 val entry = entries[position]
                 entry.validateMetadata()
-                PlaylistEntry(playlistId, position, entry)
+                if (entry.trackId?.startsWith(YOUTUBE_PREFIX) == true) videos.add(entry.trackId)
+                PlaylistEntry(playlist.id, position, entry)
             })
         }
+        syncYouTubeSources(playlist.youtubeSource, videos)
     }
 
-    suspend fun deletePlaylist(id: Long) = dao.deletePlaylist(id)
+    // Positions can repeat a video; the source lasts until its final occurrence is removed.
+    private suspend fun syncYouTubeSources(source: String, videos: Set<String>) {
+        val previous = dao.sourceIds(source).toHashSet()
+        if (previous == videos) return
+        for (ids in (videos - previous).asSequence().chunked(BATCH_SIZE)) {
+            currentCoroutineContext().ensureActive()
+            dao.attach(ids.map { id -> TrackSource(source, id, youtubeWatchUri(id.removePrefix(YOUTUBE_PREFIX))) })
+        }
+        detach(source, previous - videos)
+    }
 
-    suspend fun toggleFavorite(id: String) = dao.toggleFavorite(id)
+    suspend fun deletePlaylist(id: Long) = db.withTransaction {
+        val playlist = dao.playlist(id) ?: return@withTransaction
+        dao.deletePlaylist(id)
+        syncYouTubeSources(playlist.youtubeSource, emptySet())
+    }
+
+    suspend fun toggleFavorite(id: String) {
+        if (!id.startsWith(YOUTUBE_PREFIX)) return dao.toggleFavorite(id)
+        db.withTransaction {
+            val track = dao.findTrack(id)?.track ?: return@withTransaction
+            dao.toggleFavorite(id)
+            if (track.favorite) detach(YOUTUBE_FAVORITES, listOf(id))
+            else dao.attach(listOf(TrackSource(YOUTUBE_FAVORITES, id, track.uri)))
+        }
+    }
 
     suspend fun recordPlay(id: String) = dao.recordPlay(id, System.currentTimeMillis())
 
@@ -109,6 +144,7 @@ class Library private constructor(context: Context) {
     /** Call only after a complete scan. An empty successful scan removes this source's membership. */
     suspend fun reconcile(source: String, tracks: List<Track>) {
         source.validateSource()
+        require(!source.startsWith(YOUTUBE_PREFIX)) { "YouTube sources are managed by playlists." }
         ingest(source, tracks)
     }
 
@@ -133,21 +169,31 @@ class Library private constructor(context: Context) {
                         if (old == null) new.add(row) else changed.add(row)
                     }
                     previous?.remove(id)
-                    if (existing?.sourceUri != track.uri) added.add(TrackSource(source, id, track.uri))
+                    if (existing?.sourceUri != track.uri) {
+                        val membership = TrackSource(source, id, track.uri)
+                        membership.validateMetadata()
+                        added.add(membership)
+                        if (old == null && track.favorite && id.startsWith(YOUTUBE_PREFIX)) {
+                            added.add(membership.copy(source = YOUTUBE_FAVORITES))
+                        }
+                    }
                 }
                 if (new.isNotEmpty()) dao.insertTracks(new)
                 if (changed.isNotEmpty()) dao.updateTracks(changed)
                 if (added.isNotEmpty()) dao.attach(added)
             }
-            if (previous == null) return@withTransaction
-            for (ids in previous.asSequence().chunked(BATCH_SIZE)) {
-                currentCoroutineContext().ensureActive()
-                dao.detach(source, ids)
-                // The same stable ID can be reachable via a document grant and MediaStore.
-                dao.switchToRemainingSource(ids)
-                // Unavailable tracks with user data stay hidden until their stable ID returns.
-                dao.pruneUnreferenced(ids)
-            }
+            if (previous != null) detach(source, previous)
+        }
+    }
+
+    private suspend fun detach(source: String, removed: Collection<String>) {
+        for (ids in removed.asSequence().chunked(BATCH_SIZE)) {
+            currentCoroutineContext().ensureActive()
+            dao.detach(source, ids)
+            // The same local file can be reachable via a document grant and MediaStore.
+            if (!source.startsWith(YOUTUBE_PREFIX)) dao.switchToRemainingSource(ids)
+            // Unavailable tracks with user data stay hidden until their stable ID returns.
+            dao.pruneUnreferenced(ids)
         }
     }
 
