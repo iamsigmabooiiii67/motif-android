@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,12 +25,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,11 +54,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -62,20 +74,167 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.motif.designsystem.MotifMark
 import app.motif.designsystem.Sleeve
+import java.net.URI
+import java.net.URISyntaxException
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
+private const val RELEASES = "https://github.com/iamsigmabooiiii67/motif-android/releases"
+private val youtubeHosts = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
+private val playlistId = Regex("[A-Za-z0-9_-]{1,128}")
+private val accountPlaylists = setOf("WL", "LL", "LM")
 private val actionSize = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+
+private fun playlistUrl(input: String): String? {
+    val text = input.trim()
+    // URI rejects malformed authorities and whitespace that a browser-style parser can repair.
+    val uri = try {
+        URI(text)
+    } catch (_: URISyntaxException) {
+        return null
+    }
+    if (uri.host == null || uri.rawUserInfo != null) return null
+    val url = text.toHttpUrlOrNull() ?: return null
+    if (!url.isHttps || url.port != 443 || url.host !in youtubeHosts) return null
+    val id = url.queryParameterValues("list").singleOrNull() ?: return null
+    if (!playlistId.matches(id) || id in accountPlaylists) return null
+    return "https://www.youtube.com/playlist?list=$id"
+}
 
 @Composable
 internal fun PorterScreen(
+    link: String,
+    changeLink: (String) -> Unit,
+    send: (String) -> Boolean,
+    open: (String) -> Boolean,
+    spotify: () -> Unit,
+) {
+    var invalid by rememberSaveable(link) { mutableStateOf(false) }
+    var playerMissing by rememberSaveable { mutableStateOf(false) }
+    val field = remember { FocusRequester() }
+    val focus = LocalFocusManager.current
+
+    fun submit() {
+        val url = playlistUrl(link)
+        if (url == null) {
+            invalid = true
+            field.requestFocus()
+            return
+        }
+        focus.clearFocus()
+        playerMissing = !send(url)
+    }
+
+    Surface(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
+            val wide = maxWidth >= 680.dp
+            val gutter = if (maxWidth < 360.dp) 16.dp else 24.dp
+            val cover = (maxHeight * 0.22f).coerceIn(88.dp, 160.dp)
+            val stackedCover = !wide && maxHeight >= 480.dp
+            Row(
+                modifier = Modifier.widthIn(max = if (wide) 760.dp else 492.dp)
+                    .fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = gutter, vertical = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(36.dp),
+            ) {
+                if (wide) Sleeve(Modifier.size(184.dp).clearAndSetSemantics { })
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (stackedCover) Sleeve(Modifier.padding(bottom = 24.dp).size(cover).clearAndSetSemantics { })
+                    Text(
+                        stringResource(R.string.porter_name),
+                        Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.headlineLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        "Paste a public YouTube or YouTube Music playlist link.",
+                        Modifier.padding(top = 8.dp, bottom = 20.dp),
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = link,
+                        onValueChange = changeLink,
+                        modifier = Modifier.fillMaxWidth().focusRequester(field),
+                        label = { Text("Playlist link") },
+                        placeholder = { Text("https://") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { submit() }),
+                        trailingIcon = {
+                            if (link.isNotEmpty()) IconButton(onClick = { changeLink("") }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear playlist link")
+                            }
+                        },
+                        isError = invalid,
+                        supportingText = if (!invalid) null else {
+                            {
+                                Text(
+                                    "Use a public YouTube HTTPS link with a list= value.",
+                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                            }
+                        },
+                    )
+                    Button(onClick = ::submit, modifier = Modifier.padding(top = 16.dp).then(actionSize)) {
+                        Text("Preview in Motif", style = MaterialTheme.typography.titleMedium)
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.padding(start = 8.dp))
+                    }
+                    Text(
+                        "Requires the Motif player. No audio downloads.",
+                        Modifier.padding(top = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = spotify, modifier = Modifier.padding(top = 16.dp).heightIn(min = 48.dp)) {
+                        Text("Export from Spotify")
+                    }
+                }
+            }
+        }
+    }
+    if (playerMissing) PlayerRequired(open, dismiss = { playerMissing = false })
+}
+
+@Composable
+private fun PlayerRequired(open: (String) -> Boolean, dismiss: () -> Unit) {
+    var browserMissing by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text("Motif player required") },
+        text = {
+            if (browserMissing) {
+                SelectionContainer { Text("Copy this address into a browser to get the Motif player APK:\n\n$RELEASES") }
+            } else {
+                Text("Install the Motif player APK from GitHub Releases, then try again to preview and save your playlist.")
+            }
+        },
+        confirmButton = {
+            if (!browserMissing) {
+                TextButton(onClick = { if (open(RELEASES)) dismiss() else browserMissing = true }) {
+                    Text("GitHub Releases")
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Close") } },
+    )
+}
+
+@Composable
+internal fun SpotifyExport(
     state: PorterState,
     model: PorterViewModel,
     open: (String) -> Unit,
     save: (String) -> Unit,
+    back: () -> Unit,
 ) {
     val progress = state.progress
+    val idle = progress == null && !state.waiting && state.draft == null
     val browsing = state.connected && state.draft == null && progress == null
     val libraryScroll = rememberLazyListState()
     val screenScroll = rememberLazyListState()
@@ -87,11 +246,12 @@ internal fun PorterScreen(
     LaunchedEffect(state.error, state.notice, browsing, state.waiting) {
         if (!browsing || state.error != null || state.notice != null) scroll.scrollToItem(0)
     }
-    BackHandler(enabled = progress?.cancellable == true || progress == null && (state.waiting || state.draft != null)) {
+    BackHandler(enabled = progress == null || progress.cancellable) {
         when {
             progress != null -> model.cancel()
             state.waiting -> model.disconnect()
-            else -> model.discard()
+            state.draft != null -> model.discard()
+            else -> back()
         }
     }
 
@@ -105,7 +265,13 @@ internal fun PorterScreen(
             ) {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MotifMark()
+                        if (idle) {
+                            IconButton(onClick = back) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to playlist link")
+                            }
+                        } else {
+                            MotifMark()
+                        }
                         Text(stringResource(R.string.porter_name), style = MaterialTheme.typography.headlineSmall)
                     }
                 }
