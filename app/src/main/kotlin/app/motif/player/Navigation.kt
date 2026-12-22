@@ -160,10 +160,11 @@ private fun Tabs(section: String, onSelect: (String) -> Unit, content: @Composab
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val rail = maxWidth >= 600.dp || (maxWidth >= 480.dp && maxHeight < 420.dp)
         val showLabels = LocalDensity.current.fontScale < 1.6f && maxHeight >= 420.dp
+        val showRailHeader = maxHeight > 440.dp
         Row(Modifier.fillMaxSize()) {
             if (rail) NavigationRail(
                 windowInsets = noInsets,
-                header = if (maxHeight > 440.dp) {{
+                header = if (showRailHeader) {{
                     Spacer(Modifier.height(20.dp))
                     MotifMark(Modifier.size(44.dp))
                     Spacer(Modifier.height(20.dp))

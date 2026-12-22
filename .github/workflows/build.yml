@@ -35,11 +35,12 @@ jobs:
           fi
       - name: Compile and package (no test execution)
         run: >-
-          ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
-          :porter:assembleRelease :porter:bundleRelease
-          :app:compileDebugAndroidTestKotlin :benchmark:compileBenchmarkKotlin
-          :library:compileDebugUnitTestKotlin :playback:compileDebugUnitTestKotlin
-          :lyrics:compileDebugUnitTestKotlin :import:compileDebugUnitTestKotlin
+          ./gradlew --no-daemon --stacktrace --continue
+          :app:assembleRelease :app:bundleRelease :app:assembleDebug
+          :porter:assembleRelease :porter:bundleRelease :porter:assembleDebug
+          :app:assembleDebugAndroidTest :benchmark:assembleBenchmark
+          :library:assembleDebugUnitTest :playback:assembleDebugUnitTest
+          :lyrics:assembleDebugUnitTest :import:assembleDebugUnitTest
       - name: Stage unsigned outputs for local signing
         run: |
           for app in app porter; do
