@@ -262,9 +262,6 @@ private fun TransportButton(
     ) { PlayerIcon(glyph, if (enabled) color else color.copy(alpha = .38f), iconSize) }
 }
 
-internal val PlaybackState.canAdvance: Boolean
-    get() = repeatMode == 2 || (if (shuffle) queue.size > 1 else index < queue.lastIndex)
-
 @Composable
 internal fun Transport(
     state: PlaybackState,

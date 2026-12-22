@@ -52,6 +52,7 @@ data class PlaybackState(
     val buffering: Boolean = false,
     val error: String? = null,
     val sleepLabel: String? = null,
+    val canAdvance: Boolean = false,
 ) {
     val current: Track? get() = queue.getOrNull(index)
 }
@@ -100,7 +101,7 @@ class Playback(context: Context) {
             for (request in requests) {
                 try {
                     commandError = null
-                    val controller = active ?: openController()
+                    val controller = active?.takeIf { it.isConnected } ?: openController()
                     controller.request()
                     publish()
                 } catch (_: CancellationException) {
@@ -132,9 +133,10 @@ class Playback(context: Context) {
         if (tracks.isEmpty()) return@submit
         val start = index.coerceIn(tracks.indices)
         val items = withContext(Dispatchers.Default) { tracks.map { it.mediaItem() } }
-        setMediaItems(items, start, 0L)
-        prepare()
-        play()
+        val controller = if (isConnected) this else openController()
+        controller.setMediaItems(items, start, 0L)
+        controller.prepare()
+        controller.play()
     }
 
     fun enqueue(track: Track, next: Boolean = false) = submit {
@@ -167,7 +169,7 @@ class Playback(context: Context) {
     fun previous() = submit {
         if (mediaItemCount == 0) return@submit
         val retry = playerError != null
-        if (hasPreviousMediaItem() && (retry || currentPosition <= 3_000)) {
+        if (hasPreviousMediaItem() && (retry || currentPosition <= maxSeekToPreviousPosition)) {
             seekToPreviousMediaItem()
         } else {
             seekTo(currentMediaItemIndex, 0L)
@@ -268,6 +270,7 @@ class Playback(context: Context) {
             speed = controller.playbackParameters.speed,
             error = controller.playerError?.explanation() ?: commandError ?: extras.getString(SERVICE_ERROR),
             sleepLabel = extras.getString(SLEEP_LABEL),
+            canAdvance = controller.hasNextMediaItem(),
         )
         frames.value = Frame(controller.currentTimeline, controls)
     }
@@ -297,10 +300,16 @@ class Playback(context: Context) {
     }
 }
 
-private fun PlaybackException.explanation() = when (errorCode) {
-    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "File not found. Rescan your library or choose another song."
-    PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> "Audio access was lost. Grant access or add the file again."
-    PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-    PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> "This device can't play the file's audio format."
-    else -> "Couldn't play this file. Check that it's available and try again."
+private fun PlaybackException.explanation(): String {
+    // A revoked SAF grant can surface inside the loader's IOException instead of an I/O code.
+    if (errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION ||
+        errorCode == PlaybackException.ERROR_CODE_PERMISSION_DENIED ||
+        generateSequence(cause) { it.cause }.any { it is SecurityException }
+    ) return "Audio access was lost. Grant access or add the file again."
+    return when (errorCode) {
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "File not found. Rescan your library or choose another song."
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> "This device can't play the file's audio format."
+        else -> "Couldn't play this file. Check that it's available and try again."
+    }
 }

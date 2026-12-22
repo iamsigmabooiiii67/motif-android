@@ -38,18 +38,23 @@ internal class QueueStore(context: Context) {
             checkpoint.read<Playhead>()
         } catch (_: IllegalArgumentException) {
             null // The playlist also carries its initial playhead.
+        } catch (e: IOException) {
+            Log.w("MotifQueue", "Using the playlist's initial playhead", e)
+            null
         }
         queue.withCheckpoint(point).also { saved = it }
     }
 
-    fun save(player: Player) {
+    fun save(player: Player, counted: Boolean) {
         val timeline = player.currentTimeline
+        val finished = player.playbackState == Player.STATE_ENDED && !timeline.isEmpty
         val head = Playhead(
-            index = player.currentMediaItemIndex,
-            positionMs = if (player.playbackState == Player.STATE_ENDED) 0 else player.currentPosition.coerceAtLeast(0),
+            index = if (finished) timeline.getFirstWindowIndex(player.shuffleModeEnabled) else player.currentMediaItemIndex,
+            positionMs = if (finished) 0 else player.currentPosition.coerceAtLeast(0),
             repeatMode = player.repeatMode,
             speed = player.playbackParameters.speed,
             shuffle = player.shuffleModeEnabled,
+            counted = counted && !finished,
         )
         writer.launch {
             try {

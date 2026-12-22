@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -79,6 +81,10 @@ internal class PlayerViewModel @Inject constructor(
     fun connect() {
         if (started) return
         started = true
+        viewModelScope.launch {
+            playback.state.map { state -> if (state.current == null) state.error else null }
+                .distinctUntilChanged().filterNotNull().collect { feedback.send(it) }
+        }
         playback.connect()
         scanner.start(viewModelScope)
     }

@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -66,22 +67,19 @@ class MotifService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
-        val queue = QueuePlayer(player)
+        val queue = QueuePlayer(player, ::readyForPlayback)
         val callbacks = MotifSession(scope, MediaCatalog(library), packageManager, restored, ::setSleep)
-        val builder = MediaLibrarySession.Builder(this, queue, callbacks)
-        packageManager.getLaunchIntentForPackage(packageName)?.let { intent ->
-            intent.action = WidgetProvider.ACTION_OPEN_PLAYER
-            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            builder.setSessionActivity(PendingIntent.getActivity(
-                this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        val openPlayer = Intent(WidgetProvider.ACTION_OPEN_PLAYER)
+            .setClassName(this, "app.motif.player.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        session = MediaLibrarySession.Builder(this, queue, callbacks)
+            .setSessionActivity(PendingIntent.getActivity(
+                this, 0, openPlayer, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ))
-        }
-        session = builder.build()
+            .build()
         setListener(object : MediaSessionService.Listener {
             override fun onForegroundServiceStartNotAllowedException() {
-                player.pause()
-                issue = "Open Motif to resume background playback."
-                publishExtras()
+                foregroundDenied()
             }
         })
         player.addListener(events)
@@ -105,6 +103,7 @@ class MotifService : MediaLibraryService() {
             if (player.mediaItemCount == 0) {
                 // Leave the player idle until an explicit play request, including at device boot.
                 queue.restore(items, resolved.head, resolved.order)
+                counted = resolved.head.counted
                 hadQueue = true
             }
         } catch (e: CancellationException) {
@@ -123,6 +122,7 @@ class MotifService : MediaLibraryService() {
             counted = false
             if (mediaItem == null) {
                 player.pause()
+                player.stop()
                 setSleep(0)
                 return
             }
@@ -131,6 +131,13 @@ class MotifService : MediaLibraryService() {
                 player.pause()
             }
             setSleep(0)
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            // Media buttons toggle playWhenReady, which ExoPlayer retains after errors and at EOF.
+            if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                if (player.playWhenReady) player.pause()
+            }
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -187,7 +194,7 @@ class MotifService : MediaLibraryService() {
 
     private fun save() {
         if (!restored.isCompleted || (!hadQueue && player.mediaItemCount == 0)) return
-        store.save(player)
+        store.save(player, counted)
         hadQueue = player.mediaItemCount > 0
     }
 
@@ -233,24 +240,7 @@ class MotifService : MediaLibraryService() {
     }
 
     private fun startResumption(startId: Int) {
-        val channel = DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID
-        getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(channel, "Playback", NotificationManager.IMPORTANCE_LOW),
-        )
-        val notification = NotificationCompat.Builder(this, channel)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("Motif")
-            .setContentText("Restoring queue")
-            .setStyle(MediaStyleNotificationHelper.MediaStyle(session))
-            .setContentIntent(session.sessionActivity)
-            .setSilent(true)
-            .build()
-        try {
-            ServiceCompat.startForeground(this, DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
-                notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } catch (_: IllegalStateException) {
-            issue = "Open Motif to resume background playback."
-            publishExtras()
+        if (!startPlaybackForeground()) {
             stopSelfResult(startId)
             return
         }
@@ -261,6 +251,47 @@ class MotifService : MediaLibraryService() {
                 stopSelfResult(startId)
             }
         }
+    }
+
+    private fun readyForPlayback(): Boolean {
+        // On Android 15+ a widget or car can start playback before Media3's first notification.
+        // The service must already be foreground when ExoPlayer requests audio focus.
+        if (Build.VERSION.SDK_INT < 35 || foregroundServiceType != 0) return true
+        return startPlaybackForeground()
+    }
+
+    private fun startPlaybackForeground(): Boolean {
+        val channel = DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel(channel, "Playback", NotificationManager.IMPORTANCE_LOW),
+        )
+        val metadata = player.currentMediaItem?.mediaMetadata
+        val notification = NotificationCompat.Builder(this, channel)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle(metadata?.title ?: "Motif")
+            .setContentText(metadata?.artist ?: "Restoring queue")
+            .setStyle(MediaStyleNotificationHelper.MediaStyle(session))
+            .setContentIntent(session.sessionActivity)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .build()
+        return try {
+            ServiceCompat.startForeground(this, DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
+                notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            true
+        } catch (_: IllegalStateException) {
+            foregroundDenied()
+            false
+        } catch (_: SecurityException) {
+            foregroundDenied()
+            false
+        }
+    }
+
+    private fun foregroundDenied() {
+        player.pause()
+        issue = "Open Motif to resume background playback."
+        publishExtras()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

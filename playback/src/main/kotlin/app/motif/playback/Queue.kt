@@ -22,6 +22,7 @@ internal data class Playhead(
     val speed: Float = 1f,
     val shuffle: Boolean = false,
     val revision: Long = 0,
+    val counted: Boolean = false,
 )
 
 @Serializable
@@ -44,10 +45,19 @@ internal data class SavedQueue(
         }
         if (tracks.isEmpty()) return null
 
+        val shuffled = order.mapNotNull { indices.getOrNull(it)?.takeIf { slot -> slot >= 0 } }
+            .takeIf { it.size == tracks.size && it.toSet().size == tracks.size }
         // Match occurrences by slot. An ID alone cannot distinguish duplicates in a playlist.
         val selected = indices.getOrNull(head.index) ?: -1
-        val index = if (selected >= 0) selected else {
-            indices.asSequence().drop(head.index.coerceIn(0, indices.size)).firstOrNull { it >= 0 } ?: tracks.lastIndex
+        val index = when {
+            selected >= 0 -> selected
+            head.shuffle && shuffled != null -> {
+                val after = order.indexOf(head.index) + 1
+                order.asSequence().drop(after).mapNotNull { indices.getOrNull(it) }.firstOrNull { it >= 0 }
+                    ?: if (head.repeatMode == 2) shuffled.first() else shuffled.last()
+            }
+            else -> indices.asSequence().drop(head.index.coerceIn(0, indices.size)).firstOrNull { it >= 0 }
+                ?: if (head.repeatMode == 2) 0 else tracks.lastIndex
         }
         val position = when {
             selected < 0 || head.positionMs < 0 -> 0L
@@ -59,9 +69,8 @@ internal data class SavedQueue(
             positionMs = position,
             repeatMode = head.repeatMode.takeIf { it in 0..2 } ?: 0,
             speed = head.speed.playbackSpeed(),
+            counted = head.counted && position > 0,
         )
-        val shuffled = order.mapNotNull { indices.getOrNull(it)?.takeIf { slot -> slot >= 0 } }
-            .takeIf { it.size == tracks.size && it.toSet().size == tracks.size }
         return RestoredQueue(tracks, cursor, shuffled?.toIntArray())
     }
 }

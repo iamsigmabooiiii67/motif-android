@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
@@ -49,7 +50,31 @@ internal fun MediaItem.queueTrack(): Track = Track(
 )
 
 @OptIn(UnstableApi::class)
-internal class QueuePlayer(private val engine: ExoPlayer) : ForwardingPlayer(engine) {
+internal class QueuePlayer(
+    private val engine: ExoPlayer,
+    private val readyForPlayback: () -> Boolean,
+) : ForwardingPlayer(engine) {
+    // Media3 also calls prepare/play after an empty resumption result. Don't take focus for silence.
+    override fun prepare() {
+        if (engine.mediaItemCount > 0) super.prepare()
+    }
+
+    override fun play() {
+        if (engine.mediaItemCount > 0 && readyForPlayback()) super.play()
+    }
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) {
+        if (playWhenReady) play() else pause()
+    }
+
+    override fun seekToDefaultPosition() {
+        if (engine.playbackState == Player.STATE_ENDED && engine.mediaItemCount > 0) {
+            engine.seekToDefaultPosition(engine.currentTimeline.getFirstWindowIndex(engine.shuffleModeEnabled))
+        } else {
+            super.seekToDefaultPosition()
+        }
+    }
+
     override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
         if (shuffleModeEnabled && !engine.shuffleModeEnabled) startShuffleHere()
         super.setShuffleModeEnabled(shuffleModeEnabled)
@@ -63,6 +88,24 @@ internal class QueuePlayer(private val engine: ExoPlayer) : ForwardingPlayer(eng
         ) return
         super.setMediaItems(mediaItems, startIndex, startPositionMs)
         if (engine.shuffleModeEnabled) startShuffleHere()
+        if (engine.playerError != null) prepare()
+    }
+
+    override fun removeMediaItem(index: Int) {
+        if (index != engine.currentMediaItemIndex || engine.mediaItemCount <= 1) {
+            super.removeMediaItem(index)
+            return
+        }
+        // Navigate before deletion: ExoPlayer's automatic replacement can repeat the removed
+        // slot in repeat-one mode, or reset to the first slot when removing the tail.
+        if (engine.hasNextMediaItem()) {
+            engine.seekToNextMediaItem()
+        } else {
+            engine.pause()
+            engine.seekToPreviousMediaItem()
+        }
+        super.removeMediaItem(index)
+        if (engine.playerError != null) prepare()
     }
 
     override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) {
