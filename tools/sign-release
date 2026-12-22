@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+version=${1:?supply the version name}
+compiled=${2:?supply the root containing app/ and porter/}
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+root=$(cd "$(dirname "$0")/.." && pwd)
+out="$root/dist/$version"
+keydir=${MOTIF_SIGNING_DIR:?point MOTIF_SIGNING_DIR at the private key directory}
+tools="${ANDROID_HOME:?set ANDROID_HOME}/build-tools/37.0.0"
+store="$keydir/motif.p12"
+pass="$keydir/store.pass"
+[[ -r $store && -r $pass && -x $tools/apksigner ]]
+mkdir -p "$root/dist"
+[[ ! -e $out ]] || { echo "Already exists: $out" >&2; exit 1; }
+stage=$(mktemp -d "$root/dist/.sign.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+
+sign() {
+    local module=$1 name=$2 package=$3
+    local input="$compiled/$module/build/outputs"
+    local unsigned="$input/apk/release/$module-release-unsigned.apk"
+    local bundle="$input/bundle/release/$module-release.aab"
+    local apk="$stage/$name-$version.apk" aab="$stage/$name-$version.aab"
+    [[ -s $unsigned && -s $bundle ]]
+    [[ $("$tools/aapt2" dump packagename "$unsigned") == "$package" ]]
+    "$tools/aapt2" dump badging "$unsigned" | grep -F "versionName='$version'" >/dev/null
+    "$tools/zipalign" -f -P 16 4 "$unsigned" "$stage/aligned.apk"
+    "$tools/apksigner" sign --ks "$store" --ks-key-alias motif --ks-pass "file:$pass" \
+        --v4-signing-enabled false --out "$apk" "$stage/aligned.apk"
+    rm "$stage/aligned.apk"
+    "$tools/apksigner" verify --verbose --print-certs "$apk"
+    "$tools/zipalign" -c -P 16 4 "$apk"
+    jarsigner -keystore "$store" -storepass:file "$pass" -signedjar "$aab" "$bundle" motif
+    jarsigner -verify "$aab"
+}
+
+sign app Motif app.motif.player
+sign porter Motif-Porter app.motif.porter
+python3 "$root/tools/elf_alignment.py" "$stage/Motif-$version.apk"
+(cd "$stage" && sha256sum Motif-*.apk Motif-*.aab | tee SHA256SUMS)
+mv -T "$stage" "$out"

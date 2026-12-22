@@ -1,0 +1,36 @@
+# Sign an Android release
+
+GitHub Actions builds unsigned APKs and Android App Bundles. Sign them locally. Only the signed outputs in `dist/<version>/` and `SHA256SUMS` go on the private release.
+
+## Signing identity
+
+Use the existing PKCS#12 store for an update. Back up the keystore and password separately in secure storage. Android rejects in-place updates signed by a different key. A debug APK uses a different certificate, even when it has the same package name.
+
+For a new, independent installation only, create a signing identity outside the checkout. Use an empty directory for `MOTIF_SIGNING_DIR`, with permissions `0700`. Save the password as a single line in `store.pass`, mode `0600`, without putting it in a shell command. Then run:
+
+```sh
+umask 077
+keytool -genkeypair -storetype PKCS12 -alias motif -keyalg RSA -keysize 4096 \
+  -validity 10950 -dname 'CN=Motif Android' \
+  -keystore "$MOTIF_SIGNING_DIR/motif.p12" -storepass:file "$MOTIF_SIGNING_DIR/store.pass"
+```
+
+## Use the private build
+
+From a checkout of the exact release commit, select its successful **Build Android** run. Set `RUN_ID` to its numeric ID. You need JDK 21, Android build tools 37.0.0, Python 3.12 and authenticated GitHub CLI access to the repository.
+
+```sh
+export ANDROID_HOME="$HOME/android-sdk"
+export MOTIF_SIGNING_DIR="$HOME/.local/share/motif/signing"
+sha=$(git rev-parse HEAD)
+gh run view "$RUN_ID" --json headSha,conclusion
+out=$(mktemp -d)
+gh run download "$RUN_ID" -n "unsigned-$sha" -D "$out"
+bash tools/sign-release 0.1.0 "$out"
+```
+
+Confirm that `headSha` matches `sha` and that the run succeeded before signing. For a local build, replace `"$out"` with the checkout directory. The script checks package IDs, version names, APK signing certificates, bundle signatures, ZIP alignment and native load segment alignment. The store uses the alias `motif`. The script won't overwrite a previous output directory.
+
+Download all five release assets into an empty directory to verify them with `sha256sum -c SHA256SUMS`. For a certificate fingerprint use `"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs Motif-0.1.0.apk`. The same command for Porter prints the SHA-1 fingerprint for optional Spotify registration.
+
+For a bad build, take the release out of distribution and ship a corrected build signed with the same key and a higher `versionCode`. Uninstalling to downgrade erases app-private data. Save a library backup first if the app opens.
