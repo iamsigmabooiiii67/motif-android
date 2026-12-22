@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">Motif</string>
+    <string name="library_empty">Your library is empty.</string>
+</resources>
