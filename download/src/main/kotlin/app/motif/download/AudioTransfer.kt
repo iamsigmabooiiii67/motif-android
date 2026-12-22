@@ -75,7 +75,7 @@ object AudioTransfer {
     }
 
     @Synchronized
-    private fun python(context: Context): Python {
+    internal fun python(context: Context): Python {
         if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
         return Python.getInstance()
     }
