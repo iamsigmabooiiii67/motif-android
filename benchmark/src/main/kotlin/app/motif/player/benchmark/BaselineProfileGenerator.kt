@@ -21,7 +21,7 @@ class BaselineProfileGenerator {
     ) {
         pressHome()
         startActivityAndWait()
-        awaitLanding()
+        awaitHomeTab()
     }
 
     @Test

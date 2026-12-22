@@ -13,8 +13,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,6 +32,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,16 +47,12 @@ class PlaybackFlowTest {
     @Test
     fun indexedWavPlaysInBackgroundPausesSeeksAndLeavesQueue() {
         val home = (hasText("Home") or hasContentDescription("Home")) and hasClickAction()
-        val welcome = hasText("Open Motif") and hasClickAction()
-        compose.waitUntil(15_000) { visible(home) || visible(welcome) }
-        if (visible(welcome)) {
-            compose.onNode(welcome).performScrollTo().performClick()
-            compose.waitUntil(15_000) { visible(home) }
-        }
+        compose.waitUntil(15_000) { visible(home) }
 
         val activity = compose.activity
         val model = compose.runOnUiThread { ViewModelProvider(activity)[PlayerViewModel::class.java] }
         val playback = model.playback
+        assumeTrue("Use a fresh debug install", playback.state.value.queue.isEmpty())
         withIndexedWav(model) { track ->
             try {
                 playback.play(listOf(track))

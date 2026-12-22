@@ -1,6 +1,6 @@
 # Motif
 
-Motif is a private Android music player for files on your device. Local playback works offline without an account. Playlist imports match songs to your files. They don't stream or download audio from Spotify or SoundCloud.
+Motif is an Android music player for public YouTube playlists and files on your device. Open Motif and paste a playlist link. There's no sign-in screen, and you can use the player without installing Porter.
 
 ## Install
 
@@ -9,13 +9,23 @@ Get the APK from [GitHub Releases](https://github.com/iamsigmabooiiii67/motif-an
 | APK | Purpose |
 | --- | --- |
 | `Motif-0.1.0.apk` | The player. Requires `arm64-v8a` or `x86_64` (64-bit). |
-| `Motif-Porter-0.1.0.apk` | Optional, separate app for exporting Spotify playlists and Liked Songs to JSON. |
+| `Motif-Porter-0.1.0.apk` | Optional link handoff and Spotify JSON export. |
 
 Both apps require Android 8.0 (API 26) or newer and target API 36. Open the downloaded APK and allow installation from your browser or file manager if Android asks. An `.aab` is an Android App Bundle and can't be installed directly.
 
-## Play your first song
+## Play a public playlist
 
-1. Tap **Open Motif**. On **Home**, use **Choose files** for individual songs or **Add folder** to include subfolders. Motif remembers read access and plays files in place.
+1. In YouTube or YouTube Music, share a public playlist to Motif, or copy its link. Use a playlist URL with `list=` in it.
+2. Open **Home** in Motif. Paste the link into **Playlist link** and tap **Save playlist**. You can also use **Import**. No storage permission is required.
+3. Choose **Play all** or tap a song. Open the mini player to see the queue and playback controls. Find the saved list again in **Library > Playlists**.
+
+Motif stores playlist order and video identities. It uses the bundled yt-dlp to read the public list and find a stream when Media3 plays each track. You need an internet connection for playback. It doesn't save the audio to your device or store temporary stream URLs. YouTube receives requests for playlist metadata, playback and artwork. Pasting the same list again updates it in place and replaces local edits to the list.
+
+Use public playlists of up to 500 entries you have permission to play. Private or sign-in-only videos, DRM, live streams and personalized mixes aren't supported. If YouTube declines a request or stops providing a compatible format, a listed song may be unavailable. Spotify links don't supply an anonymous track list. For Spotify, use the file import below.
+
+## Play local music
+
+1. On **Home**, use **Choose files** for individual songs or **Add folder** to include subfolders. Motif remembers read access and plays files in place, even offline.
 2. Optionally, tap **Scan device**. This requests audio access on Android 13+ or storage read access on older versions. The picker works without this permission. **Library > Add music** lets you add more or **Scan again** after granting access.
 3. Open **Library > Songs** or **Search**, tap a track, then tap the mini player to expand it.
 
@@ -50,7 +60,7 @@ In **Review matches**, tap a song to change its match or **Leave unresolved**. T
 
 Open **Home > Downloads**. Only save files you own or have permission to download. Follow each provider's terms and the license shown for each track.
 
-- Under **Direct audio file**, paste an **HTTPS file link** ending in `.mp3`, `.flac`, `.m4a`, `.ogg`, `.opus`, `.wav` or `.aac` (up to 512 MiB). Omit credentials, query parameters and fragments. Tap **Review download**. Motif uses yt-dlp only for direct HTTPS file transfers. Webpages, streaming services, manifests and DRM-protected audio aren't supported.
+- Under **Direct audio file**, paste an **HTTPS file link** ending in `.mp3`, `.flac`, `.m4a`, `.ogg`, `.opus`, `.wav` or `.aac` (up to 512 MiB). Omit credentials, query parameters and fragments. Tap **Review download**. This downloader uses yt-dlp for direct HTTPS file transfers. It rejects webpages, streaming services, manifests and DRM-protected audio.
 - Under **Music catalogs**, search Internet Archive or Jamendo for Creative Commons downloads. Jamendo requires your own [client ID](https://devportal.jamendo.com/).
 - Under **Private library**, select the server type. Enter the final **HTTPS server address** including any base path. Redirects are blocked. Use a **User access token** for **Jellyfin** or an **OpenSubsonic API key** for **OpenSubsonic / Navidrome**. Tap **Connect**, enter a track or artist, then **Search library**. The server must support that login method and allow original file downloads.
 
@@ -78,4 +88,4 @@ Use JDK 21, Python 3.12 on `PATH` and the Gradle 9.6.1 wrapper. Set `ANDROID_HOM
 
 `:app` uses `:library`, `:playback`, `:lyrics`, `:import` and `:download`. The player and `:porter` share `:designsystem`. See [optional device benchmarks](benchmark/README.md) for `:benchmark`.
 
-Find APKs and bundles under `app/build/outputs/` and `porter/build/outputs/`. [Android CI](.github/workflows/build.yml) runs on pushes to `main` or manual dispatch. It packages both apps and compiles test targets without running them. Release outputs are unsigned. See [Signing](docs/signing.md).
+Find APKs and bundles under `app/build/outputs/` and `porter/build/outputs/`. [Android CI](.github/workflows/build.yml) runs on pushes to `main` or manual dispatch. It runs JVM tests and packages both apps, instrumentation and benchmarks. It doesn't run device tests. Release outputs are unsigned. See [Signing](docs/signing.md).

@@ -6,7 +6,6 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.textAsString
 
 internal const val MOTIF_PACKAGE = "app.motif.player"
-private const val OPEN_MOTIF = "Open Motif"
 private const val HOME = "Home"
 
 private fun AccessibilityNodeInfo.hasLabel(label: String): Boolean =
@@ -17,17 +16,10 @@ private fun AccessibilityNodeInfo.hasLabel(label: String): Boolean =
 private fun AccessibilityNodeInfo.isTab(label: String): Boolean =
     hasLabel(label) && (isClickable || isSelected || parent?.let { it.isClickable || it.isSelected } == true)
 
-internal fun MacrobenchmarkScope.awaitLanding(): UiObject2 =
-    onElement { hasLabel(OPEN_MOTIF) || isTab(HOME) }
-
 internal fun MacrobenchmarkScope.awaitHomeTab(): UiObject2 = onElement { isTab(HOME) }
 
 internal fun MacrobenchmarkScope.launchToHome() {
     startActivityAndWait()
-    val landing = awaitLanding()
-    if (landing.text == OPEN_MOTIF || landing.contentDescription == OPEN_MOTIF) {
-        landing.click()
-    }
     val home = awaitHomeTab()
     if (!home.isSelected && home.parent?.isSelected != true) home.click()
     awaitTransition(HOME)

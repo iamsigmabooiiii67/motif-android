@@ -33,14 +33,14 @@ jobs:
           if [[ ! -e "$ANDROID_HOME/platforms/android-37.2/android.jar" || ! -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.2' 'build-tools;37.0.0'
           fi
-      - name: Compile and package (no test execution)
+      - name: Run unit tests and package Android builds
         run: >-
           ./gradlew --no-daemon --stacktrace --continue
           :app:assembleRelease :app:bundleRelease :app:assembleDebug
           :porter:assembleRelease :porter:bundleRelease :porter:assembleDebug
           :app:assembleDebugAndroidTest :benchmark:assembleBenchmark
-          :library:assembleDebugUnitTest :playback:assembleDebugUnitTest
-          :lyrics:assembleDebugUnitTest :import:assembleDebugUnitTest
+          :library:testDebugUnitTest :playback:testDebugUnitTest
+          :lyrics:testDebugUnitTest :import:testDebugUnitTest :download:testDebugUnitTest
       - name: Stage unsigned outputs for local signing
         run: |
           for app in app porter; do

@@ -5,12 +5,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Before
 import org.junit.Rule
@@ -28,11 +30,14 @@ class MotifFlowTest {
 
     @Before
     fun openPlayer() {
-        compose.waitUntil(10_000) { visible(hasText("Open Motif")) || visible(tab("Home")) }
-        if (visible(hasText("Open Motif"))) {
-            compose.onNodeWithText("Open Motif").performScrollTo().performClick()
-        }
         compose.waitUntil(10_000) { visible(tab("Home")) }
+    }
+
+    @Test
+    fun unknownPlaylistHostShowsInlineFeedback() {
+        compose.onNode(hasSetTextAction()).performTextInput("https://example.org/playlist?list=PL0123456789")
+        compose.onNodeWithText("Save playlist").performScrollTo().performClick()
+        compose.onNodeWithText("Paste a public YouTube playlist URL that includes list=.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

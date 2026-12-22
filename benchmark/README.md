@@ -17,14 +17,14 @@ The test APK instruments itself. The `:app` benchmark variant must use
 `app.motif.player`, inherit release settings, be profileable and non-debuggable,
 and include `androidx.profileinstaller:profileinstaller:1.4.1`.
 
-`MotifBenchmark` completes "Open Motif" if needed before timing. Each startup
-case measures ten cold launches after onboarding. Compare `timeToInitialDisplayMs`
+Each `MotifBenchmark` startup case measures ten cold launches to Home.
+Compare `timeToInitialDisplayMs`
 with no precompilation and with the packaged Baseline Profile required. This
 comparison includes library profiles. It cannot isolate the effect of Motif's
 manual rules. `timeToFullDisplayMs` depends on the app reporting fully drawn.
 
-`tabNavigation` measures five Home → Library → Search → Home trips. Launch and
-onboarding run in setup. Inspect `frameDurationCpuMs` and, on API 31 or newer,
+`tabNavigation` measures five Home → Library → Search → Home trips. Launch runs
+in setup. Inspect `frameDurationCpuMs` and, on API 31 or newer,
 `frameOverrunMs`. Positive overrun means a frame missed its deadline.
 
 ## Collect profiles
@@ -37,9 +37,9 @@ the captured rules use source names.
 ./gradlew :benchmark:connectedBenchmarkAndroidTest -Pmotif.collectBaselineProfile=true
 ```
 
-`startup` records launch until Home or the onboarding prompt appears. Only this
-case requests a Startup Profile for DEX layout. `navigation` records launch,
-optional onboarding and the tab trip for the Baseline Profile. Look under
+`startup` records launch until Home appears. Only this
+case requests a Startup Profile for DEX layout. `navigation` records launch
+and the tab trip for the Baseline Profile. Look under
 `benchmark/build/outputs/connected_android_test_additional_output/` for the
 run's profile text files, or for JSON and Perfetto traces after timing runs.
 Collection leaves the app's source files alone.

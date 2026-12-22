@@ -75,5 +75,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.bundles.compose.test)
+    androidTestImplementation(libs.media3.common)
+    androidTestImplementation(libs.media3.session)
+    androidTestImplementation(libs.guava)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
