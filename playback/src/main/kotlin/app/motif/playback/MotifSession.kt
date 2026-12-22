@@ -106,7 +106,7 @@ internal class MotifSession(
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> {
         val extras = Bundle().apply { putBoolean("android.media.browse.SEARCH_SUPPORTED", true) }
-        val options = LibraryParams.Builder().setOffline(true).setExtras(extras).build()
+        val options = LibraryParams.Builder().setExtras(extras).build()
         return immediateFuture(LibraryResult.ofItem(catalog.root, options))
     }
 
@@ -195,7 +195,7 @@ internal class MotifSession(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val error = SessionError(SessionError.ERROR_BAD_VALUE, "Couldn't find this selection in the local library.")
+            val error = SessionError(SessionError.ERROR_BAD_VALUE, "Couldn't find this selection in your library.")
             if (controller.controllerVersion != ControllerInfo.LEGACY_CONTROLLER_VERSION) {
                 session.sendError(controller, error)
             }

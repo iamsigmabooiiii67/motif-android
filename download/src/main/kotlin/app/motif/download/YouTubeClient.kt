@@ -115,8 +115,7 @@ internal class YouTubeReply(
     fun playlist(expected: String): YouTubePlaylist {
         checkId(expected, PLAYLIST_UNAVAILABLE)
         if (skipped !in 0..PLAYLIST_LIMIT || tracks.size > PLAYLIST_LIMIT - skipped) throw IOException(TOO_LARGE)
-        val available = tracks.filter { videoPattern.matches(it.id) && it.title.isNotBlank() && it.durationMs >= 0 }
-            .distinctBy { it.id }
+        val available = tracks.filter { videoPattern.matches(it.id) && it.title.isNotBlank() && it.durationMs in 0..31_536_000_000L }
         if (available.isEmpty()) throw IOException("No public tracks are available. Choose another YouTube playlist.")
         return YouTubePlaylist(id, title.ifBlank { "YouTube playlist" }, available, skipped + tracks.size - available.size)
     }

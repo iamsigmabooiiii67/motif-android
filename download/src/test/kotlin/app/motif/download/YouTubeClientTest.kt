@@ -63,7 +63,7 @@ class YouTubeClientTest {
     }
 
     @Test
-    fun keepsFirstValidOccurrenceInOrderAndIncludesHiddenEntriesInSkippedCount() {
+    fun keepsRepeatedTracksInOrderAndCountsOnlyUnavailableEntries() {
         val result = Json.decodeFromString<YouTubeReply>("""
             {"id":"$playlistId","title":"Set","skipped":2,"tracks":[
               {"id":"$videoId","title":"First","artist":"A","durationMs":12500},
@@ -74,7 +74,8 @@ class YouTubeClientTest {
         """).playlist(playlistId)
         assertEquals(YouTubePlaylist(playlistId, "Set", listOf(
             YouTubeTrack(videoId, "First", "A", 12_500), YouTubeTrack("AbcD_123-45", "Second", "", 0),
-        ), 4), result)
+            YouTubeTrack(videoId, "Repeat", "A", 12_500),
+        ), 3), result)
     }
 
     @Test
