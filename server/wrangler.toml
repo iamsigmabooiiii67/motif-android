@@ -1,0 +1,13 @@
+name = "motif-transfer"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[[ratelimits]]
+name = "EXCHANGES"
+namespace_id = "7401"
+simple = { limit = 10, period = 60 }

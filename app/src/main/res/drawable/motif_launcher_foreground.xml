@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/motif_launcher_citrus"
+        android:pathData="M67.5,64 A5,5 0,1 0,77.5,64 A5,5 0,1 0,67.5,64 Z" />
+    <path
+        android:fillColor="@color/motif_launcher_ink"
+        android:fillType="evenOdd"
+        android:pathData="@string/motif_mark_path" />
+</vector>

@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Motif"
-include(":app", ":designsystem")
+include(":app", ":designsystem", ":library", ":playback", ":lyrics", ":import", ":download", ":porter", ":benchmark")

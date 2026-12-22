@@ -1,0 +1,283 @@
+package app.motif.playback
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaStyleNotificationHelper
+import app.motif.library.Library
+import app.motif.library.Track
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(UnstableApi::class)
+class MotifService : MediaLibraryService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val restored = CompletableDeferred<Unit>()
+    private lateinit var player: ExoPlayer
+    private lateinit var session: MediaLibrarySession
+    private lateinit var rack: AudioRack
+    private lateinit var widget: Player.Listener
+    private lateinit var store: QueueStore
+    private lateinit var library: Library
+    private var hadQueue = false
+    private var counted = false
+    private var checkpointJob: Job? = null
+    private var timer: Job? = null
+    private var sleepLabel: String? = null
+    private var issue: String? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        library = Library.get(this)
+        store = QueueStore(this)
+        val music = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(music, true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
+        val queue = QueuePlayer(player)
+        val callbacks = MotifSession(scope, MediaCatalog(library), packageManager, restored, ::setSleep)
+        val builder = MediaLibrarySession.Builder(this, queue, callbacks)
+        packageManager.getLaunchIntentForPackage(packageName)?.let { intent ->
+            intent.action = WidgetProvider.ACTION_OPEN_PLAYER
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            builder.setSessionActivity(PendingIntent.getActivity(
+                this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ))
+        }
+        session = builder.build()
+        setListener(object : MediaSessionService.Listener {
+            override fun onForegroundServiceStartNotAllowedException() {
+                player.pause()
+                issue = "Open Motif to resume background playback."
+                publishExtras()
+            }
+        })
+        player.addListener(events)
+        rack = AudioRack(this, player, scope)
+        widget = WidgetSync.attach(this, player)
+        scope.launch { store.error.collect { publishExtras() } }
+        scope.launch { restore(queue) }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
+
+    private suspend fun restore(queue: QueuePlayer) {
+        try {
+            val saved = store.read() ?: return
+            if (saved.ids.isEmpty()) return
+            val (resolved, items) = withContext(Dispatchers.Default) {
+                val tracks = library.tracks.first().associateBy(Track::id)
+                val result = saved.resolve(tracks) ?: return@withContext null
+                result to result.tracks.map { it.mediaItem() }
+            } ?: return
+            if (player.mediaItemCount == 0) {
+                // Leave the player idle until an explicit play request, including at device boot.
+                queue.restore(items, resolved.head, resolved.order)
+                hadQueue = true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MotifService", "Unable to restore playback", e)
+            issue = "Couldn't restore the saved queue. Select a song to start again."
+            publishExtras()
+        } finally {
+            restored.complete(Unit)
+        }
+    }
+
+    private val events = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            counted = false
+            if (mediaItem == null) {
+                player.pause()
+                setSleep(0)
+                return
+            }
+            if (!player.pauseAtEndOfMediaItems) return
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                player.pause()
+            }
+            setSleep(0)
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                setSleep(0)
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            checkpointJob?.cancel()
+            if (!isPlaying) return
+            issue = null
+            publishExtras()
+            checkpointJob = scope.launch {
+                while (isActive) {
+                    delay(5_000L)
+                    save()
+                }
+            }
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (player.playbackState == Player.STATE_ENDED) counted = false
+            if (player.isPlaying && !counted) {
+                player.currentMediaItem?.let { item ->
+                    counted = true
+                    recordPlay(item.mediaId)
+                }
+            }
+            val changed = events.containsAny(
+                Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_IS_PLAYING_CHANGED,
+                Player.EVENT_PLAYBACK_PARAMETERS_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
+                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+            )
+            if (changed) save()
+        }
+    }
+
+    private fun recordPlay(id: String) {
+        scope.launch {
+            try {
+                library.recordPlay(id)
+                session.notifyChildrenChanged(RECENT, Int.MAX_VALUE, null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                issue = "Couldn't update listening history."
+                publishExtras()
+            }
+        }
+    }
+
+    private fun save() {
+        if (!restored.isCompleted || (!hadQueue && player.mediaItemCount == 0)) return
+        store.save(player)
+        hadQueue = player.mediaItemCount > 0
+    }
+
+    private fun setSleep(minutes: Int) {
+        timer?.cancel()
+        timer = null
+        player.pauseAtEndOfMediaItems = minutes == -1 && player.mediaItemCount > 0
+        if (minutes <= 0) {
+            sleepLabel = if (player.pauseAtEndOfMediaItems) "End of track" else null
+            publishExtras()
+            return
+        }
+        val deadline = SystemClock.elapsedRealtime() + minutes * 60_000L
+        timer = scope.launch {
+            while (true) {
+                val remaining = deadline - SystemClock.elapsedRealtime()
+                if (remaining <= 0) break
+                sleepLabel = "${(remaining + 59_999L) / 60_000L} min left"
+                publishExtras()
+                delay((remaining - 1) % 60_000L + 1)
+            }
+            player.pause()
+            sleepLabel = null
+            publishExtras()
+        }
+    }
+
+    private fun publishExtras() {
+        session.sessionExtras = Bundle().apply {
+            putString(SLEEP_LABEL, sleepLabel)
+            putString(SERVICE_ERROR, issue ?: store.error.value)
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val result = super.onStartCommand(intent, flags, startId)
+        if (intent?.action == Intent.ACTION_MEDIA_BUTTON && !isPlaybackOngoing && player.mediaItemCount == 0) {
+            // MediaButtonReceiver starts an FGS before the disk read. A missing file or empty
+            // library can otherwise leave it without any notification until Android kills it.
+            startResumption(startId)
+        }
+        return result
+    }
+
+    private fun startResumption(startId: Int) {
+        val channel = DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel(channel, "Playback", NotificationManager.IMPORTANCE_LOW),
+        )
+        val notification = NotificationCompat.Builder(this, channel)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("Motif")
+            .setContentText("Restoring queue")
+            .setStyle(MediaStyleNotificationHelper.MediaStyle(session))
+            .setContentIntent(session.sessionActivity)
+            .setSilent(true)
+            .build()
+        try {
+            ServiceCompat.startForeground(this, DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
+                notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } catch (_: IllegalStateException) {
+            issue = "Open Motif to resume background playback."
+            publishExtras()
+            stopSelfResult(startId)
+            return
+        }
+        scope.launch {
+            restored.await()
+            if (player.mediaItemCount == 0 && !isPlaybackOngoing) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelfResult(startId)
+            }
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        save()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onDestroy() {
+        save()
+        clearListener()
+        player.removeListener(events)
+        player.removeListener(widget)
+        WidgetSync.stopped(this)
+        rack.release()
+        scope.cancel()
+        session.release()
+        player.release()
+        super.onDestroy()
+    }
+}

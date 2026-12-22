@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_radius">24dp</dimen>
+    <color name="widget_surface">#FBF8EF</color>
+    <color name="widget_ink">#191A17</color>
+    <color name="widget_secondary">#57544A</color>
+    <color name="widget_label_ink">#A73500</color>
+    <color name="widget_accent">#FF702D</color>
+    <color name="widget_on_accent">#291105</color>
+    <color name="widget_touch">#2B332519</color>
+
+    <array name="widget_status_sizes">
+        <item>11dp</item>
+        <item>12sp</item>
+        <item>13sp</item>
+    </array>
+    <array name="widget_title_sizes">
+        <item>15dp</item>
+        <item>16sp</item>
+        <item>18sp</item>
+        <item>20sp</item>
+    </array>
+    <array name="widget_artist_sizes">
+        <item>12dp</item>
+        <item>13sp</item>
+        <item>14sp</item>
+        <item>15sp</item>
+    </array>
+</resources>

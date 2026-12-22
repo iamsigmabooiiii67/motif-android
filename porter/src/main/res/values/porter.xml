@@ -1,0 +1,9 @@
+<resources>
+    <string name="porter_name">Motif Porter</string>
+    <color name="porter_ink">#191A17</color>
+    <color name="porter_paper">#FBF8EF</color>
+    <style name="Theme.Porter" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/porter_paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

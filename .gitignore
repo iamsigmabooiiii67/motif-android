@@ -6,3 +6,13 @@ build/
 /local.properties
 *.jks
 *.keystore
+*.p12
+*.pass
+*.apk
+*.aab
+/dist/
+.env*
+.dev.vars*
+.wrangler/
+node_modules/
+__pycache__/

@@ -29,9 +29,24 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install compile SDK
-        run: sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0'
+        run: |
+          if [[ ! -e "$ANDROID_HOME/platforms/android-37.2/android.jar" || ! -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.2' 'build-tools;37.0.0'
+          fi
       - name: Compile and package (no test execution)
-        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
+        run: >-
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
+          :porter:assembleRelease :porter:bundleRelease
+          :app:compileDebugAndroidTestKotlin :benchmark:compileBenchmarkKotlin
+          :library:compileDebugUnitTestKotlin :playback:compileDebugUnitTestKotlin
+          :lyrics:compileDebugUnitTestKotlin :import:compileDebugUnitTestKotlin
+      - name: Stage unsigned outputs for local signing
+        run: |
+          for app in app porter; do
+            base="$app/build/outputs"
+            test -s "$base/apk/release/$app-release-unsigned.apk"
+            test -s "$base/bundle/release/$app-release.aab"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-${{ github.sha }}
@@ -41,3 +56,5 @@ jobs:
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
+            porter/build/outputs/apk/release/*.apk
+            porter/build/outputs/bundle/release/*.aab
