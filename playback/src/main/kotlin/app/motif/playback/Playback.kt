@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Looper
 import androidx.annotation.MainThread
 import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -109,7 +110,7 @@ class Playback(context: Context) {
                     showError("Playback request was canceled. Try again.")
                 } catch (_: Exception) {
                     showError(if (active == null) "Couldn't connect to playback. Try again."
-                        else "Couldn't play this selection. Check the files and try again.")
+                        else "Couldn't play this selection. Try again or choose another track.")
                 }
             }
         }
@@ -268,7 +269,8 @@ class Playback(context: Context) {
             shuffle = controller.shuffleModeEnabled,
             repeatMode = controller.repeatMode,
             speed = controller.playbackParameters.speed,
-            error = controller.playerError?.explanation() ?: commandError ?: extras.getString(SERVICE_ERROR),
+            error = controller.playerError?.explanation(controller.currentMediaItem)
+                ?: commandError ?: extras.getString(SERVICE_ERROR),
             sleepLabel = extras.getString(SLEEP_LABEL),
             canAdvance = controller.hasNextMediaItem(),
         )
@@ -287,7 +289,7 @@ class Playback(context: Context) {
                 val window = Timeline.Window()
                 queue = List(frame.timeline.windowCount) { index ->
                     val item = frame.timeline.getWindow(index, window).mediaItem
-                    val track = songs[item.mediaId] ?: item.queueTrack()
+                    val track = songs[item.mediaId]?.takeIf { it.isPlayableSong() } ?: item.queueTrack()
                     if (track.durationMs <= 0 && window.durationMs > 0) {
                         track.copy(durationMs = window.durationMs)
                     } else track
@@ -300,11 +302,21 @@ class Playback(context: Context) {
     }
 }
 
-private fun PlaybackException.explanation(): String {
+internal fun PlaybackException.explanation(item: MediaItem?): String {
+    val causes = generateSequence(cause) { it.cause }
+    causes.filterIsInstance<YouTubeFailure>().firstOrNull()?.let { return it.detail }
+    if (item?.isYouTubeSong() == true) {
+        return when (errorCode) {
+            PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE -> "Can't resume here. Restart the YouTube track."
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> "This device can't play this YouTube audio format. Try another track."
+            else -> "Couldn't play this YouTube track. Check your connection or choose another track."
+        }
+    }
     // A revoked SAF grant can surface inside the loader's IOException instead of an I/O code.
     if (errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION ||
         errorCode == PlaybackException.ERROR_CODE_PERMISSION_DENIED ||
-        generateSequence(cause) { it.cause }.any { it is SecurityException }
+        causes.any { it is SecurityException }
     ) return "Audio access was lost. Grant access or add the file again."
     return when (errorCode) {
         PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "File not found. Rescan your library or choose another song."

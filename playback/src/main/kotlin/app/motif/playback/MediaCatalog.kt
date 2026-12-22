@@ -41,7 +41,7 @@ internal class MediaCatalog(private val library: Library) {
             folder("$PLAYLIST${it.id}", it.name, MediaMetadata.MEDIA_TYPE_PLAYLIST)
         }
         else -> {
-            val songs = songsIn(parent, localSongs())
+            val songs = songsIn(parent, playableSongs())
             songs.queuePage(page, size).mapIndexed { index, song ->
                 // Preserve the source list and occurrence when Auto sends only the selected ID.
                 song.mediaItem().buildUpon().setMediaId("$parent/${page * size + index}/${song.id}").build()
@@ -57,13 +57,13 @@ internal class MediaCatalog(private val library: Library) {
             return folder(id, playlist.name, MediaMetadata.MEDIA_TYPE_PLAYLIST)
         }
         val target = browseId(id)?.track ?: id
-        val song = localSongs().find { it.id == target } ?: return null
+        val song = playableSongs().find { it.id == target } ?: return null
         return song.mediaItem().buildUpon().setMediaId(id).build()
     }
 
     suspend fun search(query: String): List<Track> {
         val terms = query.take(512).trim().split(Regex("\\s+")).take(12)
-        return localSongs().filter { song ->
+        return playableSongs().filter { song ->
             terms.all { term ->
                 song.title.contains(term, true) || song.artist.contains(term, true) ||
                     song.album.contains(term, true) || song.genre.contains(term, true)
@@ -88,7 +88,7 @@ internal class MediaCatalog(private val library: Library) {
         if (supplied) {
             return Selection(requests.map { it.queueTrack().mediaItem() }, start.coerceIn(requests.indices))
         }
-        val songs = localSongs()
+        val songs = playableSongs()
         if (expand && browse != null) {
             val group = songsIn(browse.parent, songs)
             val slot = if (group.getOrNull(browse.slot)?.id == browse.track) browse.slot
@@ -102,13 +102,13 @@ internal class MediaCatalog(private val library: Library) {
             val id = browseId(request.mediaId)?.track ?: request.mediaId
             val uri = request.requestMetadata.mediaUri ?: request.localConfiguration?.uri
             val song = byId[id] ?: byUri[uri?.toString() ?: id]
-            // External controllers can select indexed files but cannot supply arbitrary sources.
+            // External controllers can select indexed tracks but cannot supply arbitrary sources.
             requireNotNull(song).mediaItem()
         }
         return Selection(items, start.coerceIn(items.indices))
     }
 
-    private suspend fun localSongs() = library.tracks.first().filter { it.isLocalSong() }
+    private suspend fun playableSongs() = library.tracks.first().filter { it.isPlayableSong() }
 
     private suspend fun songsIn(parent: String, songs: List<Track>): List<Track> = when (parent) {
         SONGS -> songs

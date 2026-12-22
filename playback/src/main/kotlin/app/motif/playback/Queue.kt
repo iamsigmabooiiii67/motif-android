@@ -1,6 +1,7 @@
 package app.motif.playback
 
 import app.motif.library.Track
+import app.motif.library.youtubeId
 import kotlinx.serialization.Serializable
 
 internal fun String.isLocalSource(): Boolean = when {
@@ -10,7 +11,15 @@ internal fun String.isLocalSource(): Boolean = when {
     else -> false
 }
 
-internal fun Track.isLocalSong() = id.isNotBlank() && uri.isLocalSource()
+internal fun Track.isPlayableSong(): Boolean = if (id.startsWith("youtube:")) {
+    youtubeId != null
+} else {
+    id.isNotBlank() && uri.isLocalSource()
+}
+
+internal fun Track.playbackArtwork(): String? = artwork?.takeIf { cover ->
+    cover.isLocalSource() || youtubeId?.let { cover == "https://i.ytimg.com/vi/$it/hqdefault.jpg" } == true
+}
 
 internal fun Float.playbackSpeed() = if (isFinite()) coerceIn(0.25f, 4f) else 1f
 
@@ -39,7 +48,7 @@ internal data class SavedQueue(
         val tracks = ArrayList<Track>(ids.size)
         val indices = IntArray(ids.size) { -1 }
         for ((slot, id) in ids.withIndex()) {
-            val track = library[id]?.takeIf { it.isLocalSong() } ?: continue
+            val track = library[id]?.takeIf { it.isPlayableSong() } ?: continue
             indices[slot] = tracks.size
             tracks.add(track)
         }

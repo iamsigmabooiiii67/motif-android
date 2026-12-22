@@ -17,6 +17,7 @@ android {
 
 dependencies {
     implementation(project(":library"))
+    implementation(project(":download"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.ui)
     implementation(libs.bundles.runtime)

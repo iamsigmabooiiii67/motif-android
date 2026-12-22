@@ -15,8 +15,10 @@ import androidx.core.app.ServiceCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
@@ -51,6 +53,7 @@ class MotifService : MediaLibraryService() {
     private lateinit var library: Library
     private var hadQueue = false
     private var counted = false
+    private var consecutiveSkips = 0
     private var checkpointJob: Job? = null
     private var timer: Job? = null
     private var sleepLabel: String? = null
@@ -63,9 +66,13 @@ class MotifService : MediaLibraryService() {
         val music = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
         player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(YouTubeResolver(this).mediaSourceFactory())
             .setAudioAttributes(music, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
             .build()
         val queue = QueuePlayer(player, ::readyForPlayback)
         val callbacks = MotifSession(scope, MediaCatalog(library), packageManager, restored, ::setSleep)
@@ -120,6 +127,9 @@ class MotifService : MediaLibraryService() {
     private val events = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             counted = false
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) consecutiveSkips = 0
+            val online = mediaItem?.isYouTubeSong() == true
+            player.setWakeMode(if (online) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
             if (mediaItem == null) {
                 player.pause()
                 player.stop()
@@ -134,6 +144,7 @@ class MotifService : MediaLibraryService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_IDLE && player.playWhenReady && skipUnavailableStream()) return
             // Media buttons toggle playWhenReady, which ExoPlayer retains after errors and at EOF.
             if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
                 if (player.playWhenReady) player.pause()
@@ -149,6 +160,7 @@ class MotifService : MediaLibraryService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             checkpointJob?.cancel()
             if (!isPlaying) return
+            consecutiveSkips = 0
             issue = null
             publishExtras()
             checkpointJob = scope.launch {
@@ -176,6 +188,28 @@ class MotifService : MediaLibraryService() {
             )
             if (changed) save()
         }
+    }
+
+    private fun skipUnavailableStream(): Boolean {
+        val error = player.playerError ?: return false
+        val item = player.currentMediaItem ?: return false
+        if (error.type != ExoPlaybackException.TYPE_SOURCE || !item.isYouTubeSong() ||
+            error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE ||
+            player.pauseAtEndOfMediaItems || player.repeatMode == Player.REPEAT_MODE_ONE ||
+            player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE || consecutiveSkips >= 2
+        ) return false
+
+        // Never wrap a failed queue, even in repeat-all. Bound consecutive attempts when offline.
+        val next = player.currentTimeline.getNextWindowIndex(
+            player.currentMediaItemIndex, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled,
+        )
+        if (next == C.INDEX_UNSET || !readyForPlayback()) return false
+        consecutiveSkips++
+        issue = "Skipped a track. ${error.explanation(item)}"
+        publishExtras()
+        player.seekToDefaultPosition(next)
+        player.prepare()
+        return true
     }
 
     private fun recordPlay(id: String) {

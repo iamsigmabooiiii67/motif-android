@@ -11,10 +11,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import app.motif.library.Track
+import app.motif.library.youtubeId
 import kotlin.random.Random
 
 internal fun Track.mediaItem(): MediaItem {
-    require(isLocalSong())
+    require(isPlayableSong())
     val source = Uri.parse(uri)
     val metadata = MediaMetadata.Builder()
         .setTitle(title)
@@ -22,7 +23,7 @@ internal fun Track.mediaItem(): MediaItem {
         .setAlbumTitle(album)
         .setGenre(genre)
         .setDurationMs(durationMs.takeIf { it > 0 })
-        .setArtworkUri(artwork?.takeIf { it.isLocalSource() }?.let(Uri::parse))
+        .setArtworkUri(playbackArtwork()?.let(Uri::parse))
         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
         .setIsPlayable(true)
         .setIsBrowsable(false)
@@ -48,6 +49,8 @@ internal fun MediaItem.queueTrack(): Track = Track(
     artwork = mediaMetadata.artworkUri?.toString(),
     gainDb = mediaMetadata.extras?.getFloat("gainDb") ?: 0f,
 )
+
+internal fun MediaItem.isYouTubeSong() = mediaId.startsWith("youtube:") && queueTrack().youtubeId != null
 
 @OptIn(UnstableApi::class)
 internal class QueuePlayer(
