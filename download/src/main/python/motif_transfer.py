@@ -114,7 +114,7 @@ class _DirectDL(YoutubeDL):
         if self.body is not None:
             self.body.close()
         headers = {
-            "User-Agent": "Motif/0.1.0 (https://github.com/iamsigmabooiiii67/motif-android)",
+            "User-Agent": "Motif/0.1.1 (https://github.com/iamsigmabooiiii67/motif-android)",
             "Accept-Encoding": "identity",
         }
         offset = 0

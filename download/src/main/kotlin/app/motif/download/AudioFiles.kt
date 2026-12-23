@@ -77,7 +77,7 @@ private val fileClient by lazy {
 }
 
 private fun request(url: HttpUrl) = Request.Builder().url(url)
-    .header("User-Agent", "Motif/0.1.0 (https://github.com/iamsigmabooiiii67/motif-android)")
+    .header("User-Agent", "Motif/0.1.1 (https://github.com/iamsigmabooiiii67/motif-android)")
     .header("Accept-Encoding", "identity")
 
 private fun String.isArchive() = this == "archive.org" || endsWith(".archive.org")

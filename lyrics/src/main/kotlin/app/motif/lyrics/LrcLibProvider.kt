@@ -22,7 +22,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Query
 
-private const val CLIENT = "Motif/0.1.0 (https://github.com/iamsigmabooiiii67/motif-android)"
+private const val CLIENT = "Motif/0.1.1 (https://github.com/iamsigmabooiiii67/motif-android)"
 
 private interface LrcLibApi {
     @GET("api/get")

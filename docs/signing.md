@@ -26,11 +26,11 @@ sha=$(git rev-parse HEAD)
 gh run view "$RUN_ID" --json headSha,conclusion
 out=$(mktemp -d)
 gh run download "$RUN_ID" -n "unsigned-$sha" -D "$out"
-bash tools/sign-release 0.1.0 "$out"
+bash tools/sign-release 0.1.1 "$out"
 ```
 
 Confirm that `headSha` matches `sha` and that the run succeeded before signing. For a local build, replace `"$out"` with the checkout directory. The script checks package IDs, version names, APK signing certificates, bundle signatures, ZIP alignment and native load segment alignment. The store uses the alias `motif`. The script won't overwrite a previous output directory.
 
-Download all five release assets into an empty directory to verify them with `sha256sum -c SHA256SUMS`. For a certificate fingerprint use `"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs Motif-0.1.0.apk`. The same command for Porter prints the SHA-1 fingerprint for optional Spotify registration.
+Download all five release assets into an empty directory to verify them with `sha256sum -c SHA256SUMS`. For a certificate fingerprint use `"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs Motif-0.1.1.apk`. The same command for Porter prints the SHA-1 fingerprint for optional Spotify registration.
 
 For a bad build, take the release out of distribution and ship a corrected build signed with the same key and a higher `versionCode`. Uninstalling to downgrade erases app-private data. Save a library backup first if the app opens.

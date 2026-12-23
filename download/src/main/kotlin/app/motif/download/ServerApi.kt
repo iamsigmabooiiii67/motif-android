@@ -94,12 +94,12 @@ private fun ServerAccount.endpoint(path: String) = address.toHttpUrl().newBuilde
 private fun ServerLogin.request(url: HttpUrl): Request.Builder {
     if (!url.isHttps || !url.toString().startsWith(account.address)) throw DownloadProblem(BAD_ADDRESS)
     val request = Request.Builder()
-        .header("User-Agent", "Motif/0.1.0 (https://github.com/iamsigmabooiiii67/motif-android)")
+        .header("User-Agent", "Motif/0.1.1 (https://github.com/iamsigmabooiiii67/motif-android)")
         .header("Cache-Control", "no-store")
     return when (account.kind) {
         ServerKind.Jellyfin -> request.url(url).header(
             "Authorization",
-            "MediaBrowser Client=\"Motif\", Device=\"Android\", DeviceId=\"${account.id}\", Version=\"0.1.0\", Token=\"$token\"",
+            "MediaBrowser Client=\"Motif\", Device=\"Android\", DeviceId=\"${account.id}\", Version=\"0.1.1\", Token=\"$token\"",
         )
         ServerKind.Subsonic -> request.url(
             url.newBuilder()

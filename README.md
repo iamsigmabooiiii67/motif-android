@@ -8,8 +8,8 @@ Get the APK from [GitHub Releases](https://github.com/iamsigmabooiiii67/motif-an
 
 | APK | Purpose |
 | --- | --- |
-| `Motif-0.1.0.apk` | The player. Requires `arm64-v8a` or `x86_64` (64-bit). |
-| `Motif-Porter-0.1.0.apk` | Optional link handoff and Spotify JSON export. |
+| `Motif-0.1.1.apk` | The player. Requires `arm64-v8a` or `x86_64` (64-bit). |
+| `Motif-Porter-0.1.1.apk` | Optional link handoff and Spotify JSON export. |
 
 Both apps require Android 8.0 (API 26) or newer and target API 36. Open the downloaded APK and allow installation from your browser or file manager if Android asks. An `.aab` is an Android App Bundle and can't be installed directly.
 
@@ -17,7 +17,7 @@ Both apps require Android 8.0 (API 26) or newer and target API 36. Open the down
 
 On **Welcome to Motif**, you can allow **Device music** to find songs on the phone. On Android 13 or later, **Notifications** lets you follow downloads. Both permissions are optional. Tap **Continue** to open Home. Motif remembers when you've finished setup.
 
-Open **Search**, leave **YouTube** selected and type a title or artist. Tap a result to play that song. You can do this with an empty library. Motif sends the search text to YouTube after a short pause in typing. To search your saved music without sending the query online, choose **Library only** before typing.
+Open **Search**, leave **YouTube** selected and type a title or artist. The dock hides while you type and reappears when you dismiss the keyboard, with your search text still in place. Tap a result to play that song. You can do this with an empty library. Motif sends the search text to YouTube after a short pause in typing. To search your saved music without sending the query online, choose **Library only** before typing.
 
 Search uses the bundled yt-dlp and shows up to 20 public matches. Playing a result adds its title and permanent link to the library and listening history. Browsing results doesn't import the list. Tap the heart in Now Playing to keep a favorite.
 

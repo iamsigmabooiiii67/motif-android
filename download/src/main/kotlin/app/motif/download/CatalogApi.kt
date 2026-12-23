@@ -75,7 +75,7 @@ private val http by lazy {
 
 private suspend fun requestJson(url: HttpUrl): JsonObject {
     val request = Request.Builder().url(url)
-        .header("User-Agent", "Motif/0.1.0 (https://github.com/iamsigmabooiiii67/motif-android)")
+        .header("User-Agent", "Motif/0.1.1 (https://github.com/iamsigmabooiiii67/motif-android)")
         .header("Accept", "application/json")
         .build()
     val body = suspendCancellableCoroutine<String> { continuation ->

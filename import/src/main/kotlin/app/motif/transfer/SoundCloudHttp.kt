@@ -126,7 +126,7 @@ internal object SoundCloudHttp {
 
     private suspend fun send(builder: Request.Builder, maxBytes: Long): Reply = suspendCancellableCoroutine { cont ->
         val call = client.newCall(builder.header("Accept", "application/json; charset=utf-8")
-            .header("Cache-Control", "no-store").header("User-Agent", "Motif/0.1.0").build())
+            .header("Cache-Control", "no-store").header("User-Agent", "Motif/0.1.1").build())
         cont.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = cont.resumeWithException(e)
