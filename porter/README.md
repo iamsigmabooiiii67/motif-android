@@ -6,7 +6,7 @@ Motif Porter (`app.motif.porter`) opens on a playlist link field. You can use it
 
 1. Install Porter and the Motif player on Android 8.0 or later. Both APKs are on [GitHub Releases](https://github.com/iamsigmabooiiii67/motif-android/releases).
 2. Copy a public playlist link from YouTube or YouTube Music and paste it into **Playlist link**. Use an HTTPS link with a `list` parameter, such as `https://music.youtube.com/playlist?list=PLAYLIST_ID`. A video link without `list` won't work. Private playlists and lists that require sign-in aren't supported.
-3. Tap **Open in Motif**. The player opens with the link filled in. Tap **Save playlist**, then **Play all** or a song title.
+3. Tap **Open in Motif**. On the first launch, tap **Continue** on the welcome screen. Both permissions are optional. The player opens Import with the link filled in. Tap **Save playlist**, then **Play all** or a song title.
 
 Porter checks the link locally and sends only the canonical playlist URL to `app.motif.player/.MainActivity`. The player checks whether it can load the list. Porter doesn't read the clipboard automatically. If Android can't open the player, Porter shows a **GitHub Releases** button so you can install it and try again. The playlist link stays in Porter until you retry.
 

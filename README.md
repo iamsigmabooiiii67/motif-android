@@ -1,6 +1,6 @@
 # Motif
 
-Motif is an Android music player for public YouTube playlists and files on your device. Open Motif and paste a playlist link. There's no sign-in screen, and you can use the player without installing Porter.
+Motif plays music from public YouTube searches, saved playlists and files on your Android device. You don't need an account or the optional Porter app.
 
 ## Install
 
@@ -13,10 +13,18 @@ Get the APK from [GitHub Releases](https://github.com/iamsigmabooiiii67/motif-an
 
 Both apps require Android 8.0 (API 26) or newer and target API 36. Open the downloaded APK and allow installation from your browser or file manager if Android asks. An `.aab` is an Android App Bundle and can't be installed directly.
 
+## First launch and search
+
+On **Welcome to Motif**, you can allow **Device music** to find songs on the phone. On Android 13 or later, **Notifications** lets you follow downloads. Both permissions are optional. Tap **Continue** to open Home. Motif remembers when you've finished setup.
+
+Open **Search**, leave **YouTube** selected and type a title or artist. Tap a result to play that song. You can do this with an empty library. Motif sends the search text to YouTube after a short pause in typing. To search your saved music without sending the query online, choose **Library only** before typing.
+
+Search uses the bundled yt-dlp and shows up to 20 public matches. Playing a result adds its title and permanent link to the library and listening history. Browsing results doesn't import the list. Tap the heart in Now Playing to keep a favorite.
+
 ## Play a public playlist
 
 1. In YouTube or YouTube Music, share a public playlist to Motif, or copy its link. Use a playlist URL with `list=` in it.
-2. Open **Home** in Motif. Paste the link into **Playlist link** and tap **Save playlist**. You can also use **Import**. No storage permission is required.
+2. If you copied the link, open **Home > Import** and paste it into **Playlist link**. Sharing directly fills it in for you. Tap **Save playlist**. No storage permission is required.
 3. Choose **Play all** or tap a song. Open the mini player to see the queue and playback controls. Find the saved list again in **Library > Playlists**.
 
 Motif stores playlist order and video identities. It uses the bundled yt-dlp to read the public list and find a stream when Media3 plays each track. You need an internet connection for playback. It doesn't save the audio to your device or store temporary stream URLs. YouTube receives requests for playlist metadata, playback and artwork. Pasting the same list again updates it in place and replaces local edits to the list.
@@ -27,7 +35,7 @@ Use public playlists of up to 500 entries you have permission to play. Private o
 
 1. On **Home**, use **Choose files** for individual songs or **Add folder** to include subfolders. Motif remembers read access and plays files in place, even offline.
 2. Optionally, tap **Scan device**. This requests audio access on Android 13+ or storage read access on older versions. The picker works without this permission. **Library > Add music** lets you add more or **Scan again** after granting access.
-3. Open **Library > Songs** or **Search**, tap a track, then tap the mini player to expand it.
+3. Open **Library > Songs** or **Search > Library only**, tap a track, then tap the mini player to expand it.
 
 Motif looks for MP3, AAC, M4A, FLAC, Ogg, Opus and WAV files. Playback depends on device codec support. Folder scans skip hidden files and folders marked with `.nomedia`.
 

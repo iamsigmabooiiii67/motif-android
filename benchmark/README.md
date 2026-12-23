@@ -17,6 +17,7 @@ The test APK instruments itself. The `:app` benchmark variant must use
 `app.motif.player`, inherit release settings, be profileable and non-debuggable,
 and include `androidx.profileinstaller:profileinstaller:1.4.1`.
 
+Setup taps **Continue** if the welcome screen appears. It doesn't grant permissions.
 Each `MotifBenchmark` startup case measures ten cold launches to Home.
 Compare `timeToInitialDisplayMs`
 with no precompilation and with the packaged Baseline Profile required. This
