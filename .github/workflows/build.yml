@@ -30,12 +30,13 @@ jobs:
           python-version: '3.12'
       - name: Install compile SDK
         run: |
-          if [[ ! -e "$ANDROID_HOME/platforms/android-37.2/android.jar" || ! -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" ]]; then
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -e "$ANDROID_HOME/platforms/android-37.2/android.jar" || ! -x "$tools/aapt2" || ! -x "$tools/apksigner" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.2' 'build-tools;37.0.0'
           fi
       - name: Run unit tests and package Android builds
         run: >-
-          ./gradlew --no-daemon --stacktrace --continue
+          ./gradlew --no-daemon --stacktrace --continue -Pmotif.isolatedQa=true
           :app:assembleRelease :app:bundleRelease :app:assembleDebug
           :porter:assembleRelease :porter:bundleRelease :porter:assembleDebug
           :app:assembleDebugAndroidTest :benchmark:assembleBenchmark
@@ -59,3 +60,48 @@ jobs:
             app/build/outputs/bundle/release/*.aab
             porter/build/outputs/apk/release/*.apk
             porter/build/outputs/bundle/release/*.aab
+      - name: Verify and stage isolated QA APKs
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          player=app/build/outputs/apk/debug/app-debug.apk
+          tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          package=app.motif.player.verify
+          fail() { echo "::error::$1" >&2; exit 1; }
+
+          player_id=$("$tools/aapt2" dump packagename "$player")
+          test_id=$("$tools/aapt2" dump packagename "$tests")
+          [[ $player_id == "$package" && $test_id == "$package.test" ]] || fail "Unexpected QA packages: $player_id, $test_id"
+
+          manifest=$("$tools/aapt2" dump xmltree "$player" --file AndroidManifest.xml)
+          [[ $manifest == *'E: application '* ]] || fail "Missing QA application manifest"
+          if grep -E 'android\.intent\.(action\.(MAIN|SEND)|category\.(LEANBACK_)?LAUNCHER)|OAuthRedirectActivity' <<< "$manifest"; then
+            fail "QA player exposes a launcher, share or OAuth entry"
+          fi
+          target=$("$tools/aapt2" dump xmltree "$tests" --file AndroidManifest.xml |
+            awk -F'"' '/E: / { instrument = /E: instrumentation / }
+                       instrument && /:targetPackage/ { print $2 }')
+          [[ $target == "$package" ]] || fail "Unexpected instrumentation target: $target"
+
+          certificate() {
+            "$tools/apksigner" verify --print-certs "$1" |
+              awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ { print $NF }'
+          }
+          player_cert=$(certificate "$player")
+          test_cert=$(certificate "$tests")
+          [[ $player_cert =~ ^[[:xdigit:]]{64}$ && $player_cert == "$test_cert" ]] || fail "Missing or mismatched QA signing certificates"
+
+          stage="$RUNNER_TEMP/motif-qa"
+          mkdir "$stage"
+          cp "$player" "$stage/motif-verify.apk"
+          cp "$tests" "$stage/motif-verify-androidTest.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event.repository.private
+        with:
+          name: qa-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
+          path: |
+            ${{ runner.temp }}/motif-qa/motif-verify.apk
+            ${{ runner.temp }}/motif-qa/motif-verify-androidTest.apk

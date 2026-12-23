@@ -100,3 +100,28 @@ Use a run only if `headSha` exactly matches `$sha` and `conclusion` is `success`
 Build Android runs JVM tests and packages both apps, instrumentation and benchmarks. It doesn't run device tests. Local SDK inspection and ADB testing of signed CI APKs are allowed.
 
 `:app` uses `:library`, `:playback`, `:lyrics`, `:import` and `:download`. The player and `:porter` share `:designsystem`. See [optional device benchmarks](benchmark/README.md) for `:benchmark`.
+
+### Download the isolated QA APKs
+
+In a private repository, Build Android also keeps `qa-<sha>` for five days. It contains `motif-verify.apk` (`app.motif.player.verify`) and `motif-verify-androidTest.apk` (`app.motif.player.verify.test`). The tests target the QA player, which has no launcher entry, share target or OAuth redirect.
+
+Set `RUN_ID` to the `databaseId` from the run list above. From the checkout of the intended commit, verify the run and download both APKs into a fresh directory:
+
+```sh
+(
+  set -eu
+  sha=$(git rev-parse HEAD)
+  run_sha=$(gh run view "${RUN_ID:?Set RUN_ID to the Build Android run ID}" \
+    --json workflowName,headSha,conclusion \
+    --jq 'select(.workflowName == "Build Android" and .conclusion == "success") | .headSha')
+  if [ "$run_sha" != "$sha" ]; then
+    echo "Expected a successful Build Android run for $sha" >&2
+    exit 1
+  fi
+  out=$(mktemp -d)
+  gh run download "$RUN_ID" -n "qa-$sha" -D "$out"
+  printf 'QA APKs: %s\n' "$out"
+)
+```
+
+Both APKs already share a debug certificate, which can change between runs. If you need in-place QA updates across runs, use `apksigner sign` from Android Build Tools 37.0.0 to re-sign both APKs before the first QA install and each update. Use the same dedicated QA key each time. Keep it only on your host, outside the repository and separate from the release key. Run `apksigner verify --print-certs` on each APK and check that both certificate SHA-256 digests match your QA key.
