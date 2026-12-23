@@ -84,16 +84,19 @@ Motif has no ads or usage tracking. Online searches and downloads contact their 
 - **Settings > Accounts > Disconnect SoundCloud** removes the account, SoundCloud imports and pending SoundCloud review from Motif.
 - **Settings > Privacy > Delete Motif data** clears the player's local data and closes it. Shared music and exported backups remain.
 
-## Build from source
+## Build with GitHub Actions
 
-Use JDK 21, Python 3.12 on `PATH` and the Gradle 9.6.1 wrapper. Set `ANDROID_HOME` to the Android SDK and run from the project root:
+Android builds and Gradle tasks run only in GitHub Actions. A push to `main` starts [Build Android](.github/workflows/build.yml). To start it manually, open **Actions > Build Android > Run workflow** and select a branch whose latest commit is the one you want to build.
+
+From a checkout of the intended commit, use the authenticated GitHub CLI to find runs for its full SHA:
 
 ```sh
-"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.2' 'build-tools;37.0.0'
-./gradlew :app:assembleDebug :porter:assembleDebug
-./gradlew :app:assembleRelease :app:bundleRelease :porter:assembleRelease :porter:bundleRelease
+sha=$(git rev-parse HEAD)
+gh run list --workflow build.yml --commit "$sha" --json databaseId,headSha,status,conclusion,url
 ```
 
-`:app` uses `:library`, `:playback`, `:lyrics`, `:import` and `:download`. The player and `:porter` share `:designsystem`. See [optional device benchmarks](benchmark/README.md) for `:benchmark`.
+Use a run only if `headSha` exactly matches `$sha` and `conclusion` is `success`. Use its `databaseId` as `RUN_ID` for [local signing](docs/signing.md). The `unsigned-<sha>` artifact contains release APKs and bundles for both apps and expires after five days. If it's missing, rerun the workflow for that commit.
 
-Find APKs and bundles under `app/build/outputs/` and `porter/build/outputs/`. [Android CI](.github/workflows/build.yml) runs on pushes to `main` or manual dispatch. It runs JVM tests and packages both apps, instrumentation and benchmarks. It doesn't run device tests. Release outputs are unsigned. See [Signing](docs/signing.md).
+Build Android runs JVM tests and packages both apps, instrumentation and benchmarks. It doesn't run device tests. Local SDK inspection and ADB testing of signed CI APKs are allowed.
+
+`:app` uses `:library`, `:playback`, `:lyrics`, `:import` and `:download`. The player and `:porter` share `:designsystem`. See [optional device benchmarks](benchmark/README.md) for `:benchmark`.

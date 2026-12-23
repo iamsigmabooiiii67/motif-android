@@ -1,6 +1,6 @@
 # Sign an Android release
 
-GitHub Actions builds unsigned APKs and Android App Bundles. Sign them locally. Only the signed outputs in `dist/<version>/` and `SHA256SUMS` go on the private release.
+All Android builds run in GitHub Actions. For local signing, use only the unsigned APKs and Android App Bundles downloaded from **Build Android**. Keep keystores, passwords and tokens private. Publish only the signed outputs in `dist/<version>/` and `SHA256SUMS` to the private release.
 
 ## Signing identity
 
@@ -17,19 +17,30 @@ keytool -genkeypair -storetype PKCS12 -alias motif -keyalg RSA -keysize 4096 \
 
 ## Use the private build
 
-From a checkout of the exact release commit, select its successful **Build Android** run. Set `RUN_ID` to its numeric ID. You need JDK 21, Android build tools 37.0.0, Python 3.12 and authenticated GitHub CLI access to the repository.
+Check out the exact release commit and [find its Build Android run](../README.md#build-with-github-actions). Set `RUN_ID` to the run's numeric `databaseId`. You need JDK 21, Android build tools 37.0.0, Python 3.12 and authenticated GitHub CLI access to the repository.
+
+Run this from the repository root. The check stops before download unless **Build Android** succeeded for the full SHA of `HEAD`.
 
 ```sh
-export ANDROID_HOME="$HOME/android-sdk"
-export MOTIF_SIGNING_DIR="$HOME/.local/share/motif/signing"
-sha=$(git rev-parse HEAD)
-gh run view "$RUN_ID" --json headSha,conclusion
-out=$(mktemp -d)
-gh run download "$RUN_ID" -n "unsigned-$sha" -D "$out"
-bash tools/sign-release 0.1.1 "$out"
+(
+  set -eu
+  export ANDROID_HOME="$HOME/android-sdk"
+  export MOTIF_SIGNING_DIR="$HOME/.local/share/motif/signing"
+  sha=$(git rev-parse HEAD)
+  run_sha=$(gh run view "${RUN_ID:?Set RUN_ID to the Build Android run ID}" \
+    --json workflowName,headSha,conclusion \
+    --jq 'select(.workflowName == "Build Android" and .conclusion == "success") | .headSha')
+  if [ "$run_sha" != "$sha" ]; then
+    echo "Expected a successful Build Android run for $sha" >&2
+    exit 1
+  fi
+  out=$(mktemp -d)
+  gh run download "$RUN_ID" -n "unsigned-$sha" -D "$out"
+  bash tools/sign-release 0.1.1 "$out"
+)
 ```
 
-Confirm that `headSha` matches `sha` and that the run succeeded before signing. For a local build, replace `"$out"` with the checkout directory. The script checks package IDs, version names, APK signing certificates, bundle signatures, ZIP alignment and native load segment alignment. The store uses the alias `motif`. The script won't overwrite a previous output directory.
+If the artifact has expired, rerun Build Android for the same commit and repeat the checks. The signing script checks package IDs, version names, APK signing certificates, bundle signatures, ZIP alignment and native load segment alignment. The store uses the alias `motif`. The script won't overwrite a previous output directory.
 
 Download all five release assets into an empty directory to verify them with `sha256sum -c SHA256SUMS`. For a certificate fingerprint use `"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs Motif-0.1.1.apk`. The same command for Porter prints the SHA-1 fingerprint for optional Spotify registration.
 
