@@ -125,3 +125,15 @@ Set `RUN_ID` to the `databaseId` from the run list above. From the checkout of t
 ```
 
 Both APKs already share a debug certificate, which can change between runs. If you need in-place QA updates across runs, use `apksigner sign` from Android Build Tools 37.0.0 to re-sign both APKs before the first QA install and each update. Use the same dedicated QA key each time. Keep it only on your host, outside the repository and separate from the release key. Run `apksigner verify --print-certs` on each APK and check that both certificate SHA-256 digests match your QA key.
+
+### Run the fresh-install regression check
+
+Install `motif-verify.apk` on a fresh device or emulator where this QA package has never been configured. The test requires the Welcome screen and does not clear or reset app data. Run only the isolated instrumentation APK with this exact opt-in invocation:
+
+```sh
+adb install motif-verify.apk
+adb install -r motif-verify-androidTest.apk
+adb shell am instrument -w -e motif.freshInstall true app.motif.player.verify.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Without `-e motif.freshInstall true`, the test skips. If the app is already configured, it reports the unmet fresh-install prerequisite. The test selects **Library only** before entering its unique missing query, so it makes no network search request.
