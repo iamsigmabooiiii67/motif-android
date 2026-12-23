@@ -8,6 +8,7 @@ import java.net.URISyntaxException
 import java.net.URLDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -26,6 +27,8 @@ data class YouTubeTrack(val id: String, val title: String, val artist: String, v
 class YouTubeStream(val url: String, val headers: Map<String, String>)
 
 private const val PLAYLIST_LIMIT = 500
+private const val INVALID_QUERY = "Enter a song or artist in 1 to 160 characters on one line."
+private const val SEARCH_UNAVAILABLE = "Couldn't search YouTube. Try again later."
 private const val PLAYLIST_UNAVAILABLE = "Can't open this playlist. Check that it's public and available without signing in."
 private const val TOO_LARGE = "Choose a YouTube playlist with $PLAYLIST_LIMIT tracks or fewer."
 private const val TRACK_UNAVAILABLE = "This YouTube track isn't available for public playback. Try another track."
@@ -33,6 +36,14 @@ private const val NO_AUDIO = "YouTube didn't provide a direct, unprotected audio
 private const val CONNECTION_ERROR = "Can't reach YouTube. Check your connection and try again."
 private val playlistPattern = Regex("(?:PL|EC|OLAK5uy_)[A-Za-z0-9_-]{10,64}")
 private val videoPattern = Regex("[A-Za-z0-9_-]{11}")
+private val invalidQueryChar = Regex("""[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]""")
+
+internal fun youtubeSearchQuery(query: String): String {
+    if (query.codePointCount(0, query.length) !in 1..160 || query.isBlank() || invalidQueryChar.containsMatchIn(query)) {
+        throw IOException(INVALID_QUERY)
+    }
+    return query.trim()
+}
 
 private fun httpsUri(value: String): URI? {
     val uri = try {
@@ -46,6 +57,11 @@ private fun httpsUri(value: String): URI? {
 }
 
 object YouTubeClient {
+    /** Returns up to 20 public matches in YouTube's order, without resolving streams. */
+    suspend fun search(context: Context, query: String): List<YouTubeTrack> = runInterruptible(Dispatchers.IO) {
+        extract(context, "search", youtubeSearchQuery(query)).search()
+    }
+
     /** Only the list ID crosses into the extractor, even for watch and short share links. */
     fun playlistId(link: String): String? {
         if (link.length > 32_768) return null
@@ -78,8 +94,8 @@ object YouTubeClient {
         return extract(context, "resolve", videoId).stream(videoId)
     }
 
-    private fun extract(context: Context, method: String, id: String): YouTubeReply = try {
-        val reply = AudioTransfer.python(context).getModule("motif_youtube").callAttr(method, id)
+    private fun extract(context: Context, method: String, input: String): YouTubeReply = try {
+        val reply = AudioTransfer.python(context).getModule("motif_youtube").callAttr(method, input)
         Json.decodeFromString<YouTubeReply>(reply.toString())
     } catch (e: CancellationException) {
         throw e
@@ -101,9 +117,10 @@ internal class YouTubeReply(
     private val url: String = "",
     private val userAgent: String = "",
 ) {
-    private fun checkId(expected: String, fallback: String) {
-        if (error == null && id == expected) return
+    private fun checkReply(fallback: String, expectedId: String? = null) {
+        if (error == null && (expectedId == null || id == expectedId)) return
         throw IOException(when (error) {
+            "query" -> INVALID_QUERY
             "limit" -> TOO_LARGE
             "network" -> CONNECTION_ERROR
             "rate" -> "YouTube is limiting requests. Try again later."
@@ -112,16 +129,25 @@ internal class YouTubeReply(
         })
     }
 
+    private fun validTracks() = tracks.filter {
+        videoPattern.matches(it.id) && it.title.isNotBlank() && it.durationMs in 0..31_536_000_000L
+    }
+
+    fun search(): List<YouTubeTrack> {
+        checkReply(SEARCH_UNAVAILABLE)
+        return validTracks().distinctBy { it.id }.take(20)
+    }
+
     fun playlist(expected: String): YouTubePlaylist {
-        checkId(expected, PLAYLIST_UNAVAILABLE)
+        checkReply(PLAYLIST_UNAVAILABLE, expected)
         if (skipped !in 0..PLAYLIST_LIMIT || tracks.size > PLAYLIST_LIMIT - skipped) throw IOException(TOO_LARGE)
-        val available = tracks.filter { videoPattern.matches(it.id) && it.title.isNotBlank() && it.durationMs in 0..31_536_000_000L }
+        val available = validTracks()
         if (available.isEmpty()) throw IOException("No public tracks are available. Choose another YouTube playlist.")
         return YouTubePlaylist(id, title.ifBlank { "YouTube playlist" }, available, skipped + tracks.size - available.size)
     }
 
     fun stream(expected: String): YouTubeStream {
-        checkId(expected, TRACK_UNAVAILABLE)
+        checkReply(TRACK_UNAVAILABLE, expected)
         val uri = httpsUri(url) ?: throw IOException(NO_AUDIO)
         val host = uri.host?.lowercase() ?: throw IOException(NO_AUDIO)
         if ((host != "googlevideo.com" && !host.endsWith(".googlevideo.com")) ||

@@ -15,6 +15,44 @@ class YouTubeClientTest {
     private val albumId = "OLAK5uy_abcDEF0123456789-_abcdef012345678"
 
     @Test
+    fun searchAcceptsLiteralUnicodeAndCountsCodePoints() {
+        val text = "ytsearchall: 夜に駆ける & Zoë #1"
+        assertEquals(text, youtubeSearchQuery("  $text  "))
+        assertEquals("歌", youtubeSearchQuery("歌"))
+        val limit = "\uD834\uDD1E".repeat(160)
+        assertEquals(limit, youtubeSearchQuery(limit))
+        assertThrows(IOException::class.java) { youtubeSearchQuery(limit + "a") }
+    }
+
+    @Test
+    fun searchRejectsBlankOrControlTextWithoutEchoingTheInput() {
+        for (query in listOf("", "   ", "\tsecret", "secret\n", "a\u0000b", "a\u0085b", "a\u2028b", "\uD800")) {
+            val error = assertThrows(IOException::class.java) { youtubeSearchQuery(query) }
+            assertFalse(error.message.orEmpty().contains("secret"))
+        }
+    }
+
+    @Test
+    fun searchKeepsFirstValidMatchPerVideoInOrderAndStopsAtTwenty() {
+        val hits = List(24) { YouTubeTrack(it.toString().padStart(11, '0'), "Song $it", "Artist", 1234) }
+        val input = listOf(
+            hits[1].copy(title = " "), hits[0], hits[0].copy(title = "Duplicate"),
+            hits[1].copy(id = "invalid"), hits[2].copy(durationMs = -1),
+        ) + hits
+        assertEquals(hits.take(20), YouTubeReply(tracks = input).search())
+    }
+
+    @Test
+    fun emptySearchIsSuccessfulAndFailuresAreSanitized() {
+        assertTrue(Json.decodeFromString<YouTubeReply>("""{"tracks":[]}""").search().isEmpty())
+        val error = assertThrows(IOException::class.java) { YouTubeReply(error = "secret query").search() }
+        assertFalse(error.message.orEmpty().contains("secret query"))
+        assertNull(error.cause)
+        val offline = assertThrows(IOException::class.java) { YouTubeReply(error = "network").search() }
+        assertTrue(offline.message.orEmpty().contains("connection"))
+    }
+
+    @Test
     fun playlistWatchAndShareLinksHaveOneStableId() {
         val share = "a_9-".repeat(1800)
         for (link in listOf(

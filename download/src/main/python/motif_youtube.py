@@ -1,4 +1,4 @@
-"""Anonymous playlist metadata and on-demand audio format selection for Motif."""
+"""Anonymous song search, playlist metadata and on-demand audio selection for Motif."""
 
 from __future__ import annotations
 
@@ -8,17 +8,20 @@ import os
 import re
 import time
 from http.cookiejar import Cookie
+from itertools import islice
 from typing import Any
+from unicodedata import category
 
 from yt_dlp import YoutubeDL
 from yt_dlp.cookies import YoutubeDLCookieJar
-from yt_dlp.extractor.youtube import YoutubeIE, YoutubeTabIE
+from yt_dlp.extractor.youtube import YoutubeIE, YoutubeSearchIE, YoutubeTabIE
 from yt_dlp.utils import YoutubeDLError
 
 os.environ["YTDLP_NO_PLUGINS"] = "1"
 _LOG = logging.Logger("motif_youtube")
 _LOG.disabled = True
 _LIMIT = 500
+_SEARCH_LIMIT = 20
 _MAX_SECONDS = 365 * 24 * 60 * 60
 _PLAYLIST_ID = re.compile(r"(?:PL|EC|OLAK5uy_)[A-Za-z0-9_-]{10,64}")
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
@@ -109,6 +112,30 @@ def _track(entry: dict[str, Any] | None) -> dict[str, Any] | None:
         "artist": _text(artist),
         "durationMs": round(seconds * 1000),
     }
+
+
+def search(query: str) -> str:
+    """Treat the entire input as search text and return only flat video metadata."""
+    if not 1 <= len(query) <= 160 or not query.strip() or any(
+        category(ch) in {"Cc", "Cs", "Zl", "Zp"} for ch in query
+    ):
+        return json.dumps({"error": "query"})
+    try:
+        with _client() as client:
+            client.add_info_extractor(YoutubeSearchIE())
+            info = client.extract_info(
+                f"ytsearch{_SEARCH_LIMIT}:{query.strip()}",
+                download=False, process=False, ie_key=YoutubeSearchIE.ie_key(),
+            )
+            if not info or info.get("_type") != "playlist" or info.get("entries") is None:
+                return json.dumps({"error": "unavailable"})
+            tracks = {}
+            for entry in islice(info["entries"], _SEARCH_LIMIT):
+                if track := _track(entry):
+                    tracks.setdefault(track["id"], track)
+            return json.dumps({"tracks": list(tracks.values())})
+    except (YoutubeDLError, OSError) as error:
+        return _failure(error)
 
 
 def playlist(playlist_id: str) -> str:
