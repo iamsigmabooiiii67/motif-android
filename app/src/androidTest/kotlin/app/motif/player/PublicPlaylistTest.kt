@@ -50,8 +50,9 @@ class PublicPlaylistTest {
         var started = false
         try {
             assumeTrue("Use a fresh debug install", compose.runOnUiThread { controller.mediaItemCount == 0 })
-            compose.waitUntil(15_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNode(hasSetTextAction()).performTextInput(link)
+            val linkField = hasSetTextAction() and hasText("Playlist link")
+            compose.waitUntil(15_000) { compose.onAllNodes(linkField).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(linkField).performTextInput(link)
             compose.onNodeWithText("Save playlist").performScrollTo().performClick()
             compose.waitUntil(90_000) {
                 model.playlistLink.problem?.let { throw AssertionError(it) }

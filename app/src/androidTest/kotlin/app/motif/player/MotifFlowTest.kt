@@ -36,7 +36,8 @@ class MotifFlowTest {
     @Test
     fun unknownPlaylistHostShowsInlineFeedback() {
         compose.onNodeWithText("Import").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction()).performTextInput("https://example.org/playlist?list=PL0123456789")
+        compose.onNode(hasSetTextAction() and hasText("Playlist link"))
+            .performTextInput("https://example.org/playlist?list=PL0123456789")
         compose.onNodeWithText("Save playlist").performScrollTo().performClick()
         compose.onNodeWithText("Paste a public YouTube playlist URL that includes list=.").performScrollTo().assertIsDisplayed()
     }
