@@ -30,11 +30,12 @@ class MotifFlowTest {
 
     @Before
     fun openPlayer() {
-        compose.waitUntil(10_000) { visible(tab("Home")) }
+        compose.openHome()
     }
 
     @Test
     fun unknownPlaylistHostShowsInlineFeedback() {
+        compose.onNodeWithText("Import").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performTextInput("https://example.org/playlist?list=PL0123456789")
         compose.onNodeWithText("Save playlist").performScrollTo().performClick()
         compose.onNodeWithText("Paste a public YouTube playlist URL that includes list=.").performScrollTo().assertIsDisplayed()
@@ -48,6 +49,21 @@ class MotifFlowTest {
         compose.onNode(tab("Search")).assertIsSelected()
         compose.onNode(tab("Home")).performClick()
         compose.onNode(tab("Home")).assertIsSelected()
+    }
+
+    @Test
+    fun onlineSearchDefaultsToYouTubeAndCanBeClearedOrSwitchedToLibrary() {
+        compose.onNode(tab("Search")).performClick()
+        compose.onNodeWithText("Search YouTube").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("x".repeat(161))
+        compose.waitUntil(10_000) { visible(hasText("1 to 160 characters", substring = true)) }
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNodeWithText("Retry").assertDoesNotExist()
+        compose.onNodeWithText("Library only").performClick()
+        compose.onNodeWithText("Songs, artists or albums").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("MotifMissingTrack5318")
+        compose.waitUntil(10_000) { visible(hasText("No matches.", substring = true)) }
+        compose.onNodeWithText("Searching YouTube…").assertDoesNotExist()
     }
 
     @Test

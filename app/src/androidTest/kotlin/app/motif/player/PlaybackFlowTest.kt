@@ -11,7 +11,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -46,8 +45,7 @@ class PlaybackFlowTest {
 
     @Test
     fun indexedWavPlaysInBackgroundPausesSeeksAndLeavesQueue() {
-        val home = (hasText("Home") or hasContentDescription("Home")) and hasClickAction()
-        compose.waitUntil(15_000) { visible(home) }
+        compose.openHome()
 
         val activity = compose.activity
         val model = compose.runOnUiThread { ViewModelProvider(activity)[PlayerViewModel::class.java] }

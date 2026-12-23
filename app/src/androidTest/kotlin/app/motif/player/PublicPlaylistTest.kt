@@ -35,6 +35,8 @@ class PublicPlaylistTest {
         val link = InstrumentationRegistry.getArguments().getString("motif.publicPlaylist").orEmpty()
         assumeTrue("Supply an authorized public playlist URL to run the network check", link.isNotBlank())
         val id = requireNotNull(YouTubeClient.playlistId(link))
+        compose.openHome()
+        compose.onNodeWithText("Import").performScrollTo().performClick()
         val activity = compose.activity
         val model = compose.runOnUiThread { ViewModelProvider(activity)[PlayerViewModel::class.java] }
         val library = model.library
