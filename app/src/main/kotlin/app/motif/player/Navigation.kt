@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -102,13 +104,15 @@ private fun Routes(
     NavHost(nav, startDestination = Browse(Tab.Home.id), modifier = Modifier.fillMaxSize()) {
         composable<Browse> { entry ->
             val section = entry.toRoute<Browse>().section
+            var searchFocused by remember(entry) { mutableStateOf(false) }
+            val hideBottomBar = section == Tab.Search.id && searchFocused && WindowInsets.isImeVisible
             val selectTab: (String) -> Unit = { target ->
                 if (target != section) {
                     if (target == Tab.Home.id) nav.popBackStack(Browse(Tab.Home.id), inclusive = false)
                     else nav.navigate(Browse(target)) { popUpTo(Browse(Tab.Home.id)) }
                 }
             }
-            Tabs(section, onSelect = selectTab) {
+            Tabs(section, hideBottomBar, onSelect = selectTab) {
                 BrowseScreen(
                     section, model.library, model.scanner, model.playback,
                     onSettings = { nav.navigate(Settings) },
@@ -116,6 +120,7 @@ private fun Routes(
                     onDownloads = { nav.navigate(Downloads) },
                     onPlaylist = playlist,
                     onSearch = { selectTab(Tab.Search.id) },
+                    onSearchFocusChange = { searchFocused = it },
                 )
             }
         }
@@ -178,7 +183,7 @@ private fun WithPlayer(model: PlayerViewModel, nav: NavHostController, content: 
 }
 
 @Composable
-private fun Tabs(section: String, onSelect: (String) -> Unit, content: @Composable () -> Unit) {
+private fun Tabs(section: String, hideBottomBar: Boolean, onSelect: (String) -> Unit, content: @Composable () -> Unit) {
     val noInsets = WindowInsets(0, 0, 0, 0)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val rail = maxWidth >= 600.dp || (maxWidth >= 480.dp && maxHeight < 420.dp)
@@ -205,7 +210,7 @@ private fun Tabs(section: String, onSelect: (String) -> Unit, content: @Composab
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.weight(1f).widthIn(max = 1200.dp).fillMaxSize()) { content() }
-                if (!rail) NavigationBar(windowInsets = noInsets) {
+                if (!rail && !hideBottomBar) NavigationBar(windowInsets = noInsets) {
                     Tab.entries.forEach { tab ->
                         val title = stringResource(tab.title)
                         NavigationBarItem(

@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -82,12 +83,12 @@ private enum class SearchSource(val label: String, val prompt: String) {
 }
 
 @Composable
-internal fun SearchScreen(actions: SongActions) {
+internal fun SearchScreen(actions: SongActions, onSearchFocusChange: (Boolean) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var source by rememberSaveable { mutableStateOf(SearchSource.YouTube) }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         PageTitle("Search", Modifier.padding(top = 12.dp, bottom = 8.dp))
-        SearchField(query, source) { query = it }
+        SearchField(query, source, Modifier.onFocusChanged { onSearchFocusChange(it.isFocused) }) { query = it }
         FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchSource.entries.forEach { option ->
                 FilterChip(
@@ -102,8 +103,10 @@ internal fun SearchScreen(actions: SongActions) {
         if (source == SearchSource.YouTube) {
             YouTubeResults(query, actions, Modifier.weight(1f))
         } else {
+            val focus = LocalFocusManager.current
             SearchResults(actions.library, query, Modifier.weight(1f)) { track, loaded ->
                 SongRow(track, actions) {
+                    focus.clearFocus()
                     val index = loaded.indexOfFirst { it.id == track.id }
                     if (index >= 0) actions.playback.play(loaded, index)
                 }
@@ -113,10 +116,15 @@ internal fun SearchScreen(actions: SongActions) {
 }
 
 @Composable
-private fun SearchField(query: String, source: SearchSource = SearchSource.Library, onQuery: (String) -> Unit) {
+private fun SearchField(
+    query: String,
+    source: SearchSource = SearchSource.Library,
+    modifier: Modifier = Modifier,
+    onQuery: (String) -> Unit,
+) {
     val focus = LocalFocusManager.current
     OutlinedTextField(
-        value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), singleLine = true,
+        value = query, onValueChange = onQuery, modifier = modifier.fillMaxWidth(), singleLine = true,
         shape = RoundedCornerShape(20.dp), label = { Text(source.prompt) },
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
         trailingIcon = {

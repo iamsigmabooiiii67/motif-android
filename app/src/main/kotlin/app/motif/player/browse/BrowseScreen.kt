@@ -77,11 +77,12 @@ fun BrowseScreen(
     onDownloads: () -> Unit,
     onPlaylist: (Long) -> Unit,
     onSearch: () -> Unit,
+    onSearchFocusChange: (Boolean) -> Unit,
 ) {
     key(section) {
         MusicPage(library, playback, onPlaylist) { actions ->
             when (section) {
-                "search" -> SearchScreen(actions)
+                "search" -> SearchScreen(actions, onSearchFocusChange)
                 "library" -> LibraryScreen(actions, rememberMusicAccess(scanner, actions), onPlaylist)
                 else -> HomeScreen(actions, rememberMusicAccess(scanner, actions), onSettings, onImport, onDownloads, onPlaylist, onSearch)
             }
