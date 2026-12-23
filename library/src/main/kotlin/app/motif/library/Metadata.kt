@@ -126,7 +126,8 @@ internal fun TrackSource.validateMetadata() {
     if (source.isNotEmpty()) source.validateSource()
     trackId.checkText(MAX_FIELD, required = true)
     if (trackId.startsWith(YOUTUBE_PREFIX)) {
-        require(source == YOUTUBE_FAVORITES || youtubePlaylistKey.matches(source) || youtubeLocalKey.matches(source))
+        require(source == YOUTUBE_FAVORITES || source == YOUTUBE_HISTORY ||
+            youtubePlaylistKey.matches(source) || youtubeLocalKey.matches(source))
         require(youtubeIdFor(trackId, uri) != null) { "Invalid YouTube track source." }
         return
     }

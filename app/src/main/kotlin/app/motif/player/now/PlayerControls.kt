@@ -209,7 +209,7 @@ internal fun TrackIdentity(track: Track, error: String?, colors: PlayerColors, l
                     feedback.performHapticFeedback(if (favorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                     scope.launch {
                         try {
-                            library.toggleFavorite(track.id)
+                            library.toggleFavorite(track)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {

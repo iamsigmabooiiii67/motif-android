@@ -4,6 +4,7 @@ internal const val YOUTUBE_PREFIX = "youtube:"
 internal const val YOUTUBE_PLAYLIST_PREFIX = "youtube:playlist:"
 internal const val YOUTUBE_LOCAL_PREFIX = "youtube:local:"
 internal const val YOUTUBE_FAVORITES = "youtube:favorites"
+internal const val YOUTUBE_HISTORY = "youtube:history"
 private const val WATCH_PREFIX = "https://www.youtube.com/watch?v="
 private val videoIdPattern = Regex("[A-Za-z0-9_-]{11}")
 internal val youtubePlaylistKey = Regex("${YOUTUBE_PLAYLIST_PREFIX}[A-Za-z0-9_-]+")

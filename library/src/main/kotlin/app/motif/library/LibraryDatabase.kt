@@ -110,6 +110,9 @@ internal interface LibraryDao {
     @Query("SELECT trackId FROM track_sources WHERE source = :source")
     suspend fun sourceIds(source: String): List<String>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM track_sources WHERE trackId = :id AND source != '$YOUTUBE_FAVORITES')")
+    suspend fun hasNonFavoriteSource(id: String): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun attach(rows: List<TrackSource>)
 
@@ -203,6 +206,9 @@ internal interface LibraryDao {
              WHERE e.trackId GLOB '$YOUTUBE_PREFIX*'
             UNION ALL
             SELECT '$YOUTUBE_FAVORITES', id FROM tracks WHERE favorite = 1 AND id GLOB '$YOUTUBE_PREFIX*'
+            UNION ALL
+            SELECT '$YOUTUBE_HISTORY', t.id FROM tracks t JOIN track_sources s ON t.id = s.trackId
+             WHERE s.source = '$YOUTUBE_HISTORY' AND t.playCount > 0 AND t.lastPlayed > 0
         ), actual AS (
             SELECT source, trackId FROM track_sources WHERE trackId GLOB '$YOUTUBE_PREFIX*'
         )

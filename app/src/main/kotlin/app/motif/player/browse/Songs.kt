@@ -275,7 +275,7 @@ internal fun SongRow(
             }
         }
         IconToggleButton(checked = track.favorite, onCheckedChange = {
-            actions.perform("Couldn't update favorites.") { actions.library.toggleFavorite(track.id) }
+            actions.perform("Couldn't update favorites.") { actions.library.toggleFavorite(track) }
         }) {
             Icon(
                 if (track.favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,

@@ -176,7 +176,7 @@ class MotifService : MediaLibraryService() {
             if (player.isPlaying && !counted) {
                 player.currentMediaItem?.let { item ->
                     counted = true
-                    recordPlay(item.mediaId)
+                    recordPlay(item.queueTrack())
                 }
             }
             val changed = events.containsAny(
@@ -212,10 +212,10 @@ class MotifService : MediaLibraryService() {
         return true
     }
 
-    private fun recordPlay(id: String) {
+    private fun recordPlay(track: Track) {
         scope.launch {
             try {
-                library.recordPlay(id)
+                library.recordPlay(track)
                 session.notifyChildrenChanged(RECENT, Int.MAX_VALUE, null)
             } catch (e: CancellationException) {
                 throw e

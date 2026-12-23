@@ -113,17 +113,39 @@ class Library private constructor(context: Context) {
         syncYouTubeSources(playlist.youtubeSource, emptySet())
     }
 
-    suspend fun toggleFavorite(id: String) {
+    suspend fun toggleFavorite(track: Track) {
+        val id = track.id
         if (!id.startsWith(YOUTUBE_PREFIX)) return dao.toggleFavorite(id)
         db.withTransaction {
-            val track = dao.findTrack(id)?.track ?: return@withTransaction
+            // A listener can tap the heart while a search result is still buffering.
+            val stored = ensureVideo(track)
             dao.toggleFavorite(id)
-            if (track.favorite) detach(YOUTUBE_FAVORITES, listOf(id))
-            else dao.attach(listOf(TrackSource(YOUTUBE_FAVORITES, id, track.uri)))
+            if (stored.favorite) detach(YOUTUBE_FAVORITES, listOf(id))
+            else dao.attach(listOf(TrackSource(YOUTUBE_FAVORITES, id, stored.uri)))
         }
     }
 
-    suspend fun recordPlay(id: String) = dao.recordPlay(id, System.currentTimeMillis())
+    /** Only a result that starts playing enters history. Browsing never adds songs. */
+    suspend fun recordPlay(track: Track) {
+        val now = System.currentTimeMillis()
+        if (!track.id.startsWith(YOUTUBE_PREFIX)) return dao.recordPlay(track.id, now)
+        db.withTransaction {
+            if (!dao.hasNonFavoriteSource(track.id)) {
+                val stored = ensureVideo(track)
+                dao.attach(listOf(TrackSource(YOUTUBE_HISTORY, stored.id, stored.uri)))
+            }
+            dao.recordPlay(track.id, now)
+        }
+    }
+
+    private suspend fun ensureVideo(track: Track): Track {
+        val videoId = requireNotNull(track.youtubeId)
+        dao.findTrack(track.id)?.let { return it.track }
+        val song = youtubeTrack(videoId, track.title, track.artist, track.durationMs)
+            .copy(addedAt = System.currentTimeMillis())
+        dao.insertTracks(listOf(TrackRow(song)))
+        return song
+    }
 
     suspend fun updateTags(track: Track) {
         db.withTransaction {

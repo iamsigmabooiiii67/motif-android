@@ -88,6 +88,17 @@ class YouTubeTest {
     }
 
     @Test
+    fun historyAcceptsOnlyPermanentMatchingVideoIdentities() {
+        val history = source.copy(source = YOUTUBE_HISTORY)
+        history.validateMetadata()
+        assertThrows(IllegalArgumentException::class.java) { history.copy(uri = other.uri).validateMetadata() }
+        assertThrows(IllegalArgumentException::class.java) {
+            TrackSource(YOUTUBE_HISTORY, local.id, local.uri).validateMetadata()
+        }
+        assertThrows(IllegalArgumentException::class.java) { history.copy(source = "youtube:history:query").validateMetadata() }
+    }
+
+    @Test
     fun restoredVideoKeepsHistoryAndUserTagsOnReimport() {
         val played = song.copy(addedAt = 12L, favorite = true, playCount = 7, lastPlayed = 99L)
         val edited = TrackRow(played, rowid = 32L).edit(played.copy(title = "My title"))
