@@ -81,8 +81,6 @@ internal fun MotifNavigation(model: PlayerViewModel, preferences: Preferences) {
             val destination = nav.currentDestination
             if (destination?.hasRoute<Transfers>() == true) {
                 nav.navigate(Playlist(saved.key)) { popUpTo<Transfers> { inclusive = true } }
-            } else if (destination?.hasRoute<Browse>() == true && nav.currentBackStackEntry?.toRoute<Browse>()?.section == Tab.Home.id) {
-                playlist(saved.key)
             } else model.notify("Playlist saved in Library")
             if (saved.skipped > 0) model.notify("Skipped ${saved.skipped} unavailable entries")
         }
@@ -104,19 +102,20 @@ private fun Routes(
     NavHost(nav, startDestination = Browse(Tab.Home.id), modifier = Modifier.fillMaxSize()) {
         composable<Browse> { entry ->
             val section = entry.toRoute<Browse>().section
-            Tabs(section, onSelect = { target ->
+            val selectTab: (String) -> Unit = { target ->
                 if (target != section) {
                     if (target == Tab.Home.id) nav.popBackStack(Browse(Tab.Home.id), inclusive = false)
                     else nav.navigate(Browse(target)) { popUpTo(Browse(Tab.Home.id)) }
                 }
-            }) {
+            }
+            Tabs(section, onSelect = selectTab) {
                 BrowseScreen(
                     section, model.library, model.scanner, model.playback,
                     onSettings = { nav.navigate(Settings) },
                     onImport = { nav.navigate(Transfers) },
                     onDownloads = { nav.navigate(Downloads) },
                     onPlaylist = playlist,
-                    linkCard = { PlaylistLinkCard(model.playlistLink) },
+                    onSearch = { selectTab(Tab.Search.id) },
                 )
             }
         }
