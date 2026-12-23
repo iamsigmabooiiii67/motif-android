@@ -1,7 +1,6 @@
 package app.motif.player.verify.test
 
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -43,7 +42,7 @@ class FreshInstallTest {
         compose.assertWelcomeAndContinueWithoutPermissions()
         compose.activityRule.scenario.recreate()
         compose.waitUntil(15_000) { compose.onAllNodes(hasText("Home") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(welcome).assertDoesNotExist()
+        assertTrue(compose.onAllNodes(welcome).fetchSemanticsNodes().isEmpty())
         compose.onNode(hasText("Home") and hasClickAction()).assertIsDisplayed()
 
         compose.onNodeWithText("Find music").performScrollTo().performClick()

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "usage: $0 fresh PACKAGE/RUNNER | class PACKAGE/RUNNER TEST_CLASS" >&2
+  exit 2
+}
+
+[[ $# -ge 2 ]] || usage
+mode=$1
+component=$2
+case "$mode" in
+  fresh) [[ $# == 2 ]] || usage; test_count=1; class_name=app.motif.player.verify.test.FreshInstallTest ;;
+  class) [[ $# == 3 ]] || usage; class_name=$3 ;;
+  *) usage ;;
+esac
+
+args=(-w -r)
+if [[ $mode == fresh ]]; then
+  args+=(-e motif.freshInstall true -e class "$class_name")
+else
+  args+=(-e class "$class_name")
+fi
+
+output=$(mktemp)
+trap 'rm -f "$output"' EXIT
+set +e
+adb -e shell am instrument "${args[@]}" "$component" 2>&1 | tee "$output"
+instrument_status=${PIPESTATUS[0]}
+set -e
+[[ $instrument_status == 0 ]] || { echo "Instrumentation exited with status $instrument_status" >&2; exit 1; }
+
+python3 - "$output" "$class_name" "${test_count:-}" <<'PY'
+import re
+import sys
+
+path, expected_class, required_count = sys.argv[1:]
+raw = open(path, encoding="utf-8", errors="replace").read()
+if "FAILURES!!!" in raw or "INSTRUMENTATION_FAILED" in raw or "shortMsg=" in raw:
+    raise SystemExit("Instrumentation reported a failure")
+
+started = []
+statuses = []
+current = {}
+for line in raw.splitlines():
+    if line.startswith("INSTRUMENTATION_STATUS: "):
+        item = line.removeprefix("INSTRUMENTATION_STATUS: ")
+        key, sep, value = item.partition("=")
+        if sep:
+            current[key] = value
+    elif line.startswith("INSTRUMENTATION_STATUS_CODE: "):
+        code = line.removeprefix("INSTRUMENTATION_STATUS_CODE: ").strip()
+        if code in {"1", "2"} and "class" in current and "test" in current:
+            started.append((current["class"], current["test"]))
+        if code in {"0", "-1", "-2", "-3", "-4"}:
+            statuses.append((code, current.copy()))
+            current = {}
+
+if not started:
+    raise SystemExit("No test identities found in raw instrumentation output")
+if any(cls != expected_class for cls, _ in started):
+    raise SystemExit(f"Unexpected test class in identities: {started}")
+if len(started) != len(set(started)):
+    raise SystemExit(f"Duplicate test identities: {started}")
+if required_count and len(started) != int(required_count):
+    raise SystemExit(f"Expected {required_count} test, found {len(started)}")
+if len(statuses) != len(started) or any(code != "0" for code, _ in statuses):
+    raise SystemExit(f"Expected one passing status per test; got {statuses}")
+if re.search(r"\b(?:skipped|ignored|assumption(?: failure)?)\b", raw, re.I):
+    raise SystemExit("Instrumentation output contains a skipped, ignored, or assumption result")
+summary = re.findall(r"^OK \((\d+) tests?\)$", raw, re.M)
+if len(summary) != 1 or int(summary[0]) != len(started):
+    raise SystemExit("Missing or inconsistent final OK test count")
+PY

@@ -137,3 +137,9 @@ adb shell am instrument -w -e motif.freshInstall true app.motif.player.verify.te
 ```
 
 Without `-e motif.freshInstall true`, the test skips. If the app is already configured, it reports the unmet fresh-install prerequisite. The test selects **Library only** before entering its unique missing query, so it makes no network search request.
+
+### Run device QA in GitHub Actions
+
+The manual **Android device QA** workflow accepts a `run_id`. Dispatch it from the exact commit you want to check, and enter the `databaseId` of a successful **Build Android** run whose full `headSha` matches that commit. The workflow checks the run metadata and downloads only `qa-<sha>`. That private-repository artifact expires after five days, so start QA before it expires.
+
+The workflow uses a fresh API 36 `google_apis_ps16k` x86_64 emulator and verifies its 16 KiB page size. It installs both isolated QA APKs, runs the opted-in fresh-install test first on the clean VM without clearing app data or granting permissions, then runs the local-only `MotifFlowTest` and `PlaybackFlowTest`. Those flow tests avoid public network requests. The helper validates raw instrumentation test identities, counts and pass statuses, and fails on skipped, ignored or assumption results.
