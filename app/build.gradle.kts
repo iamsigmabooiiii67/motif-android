@@ -32,6 +32,11 @@ android {
         compose = true
     }
 
+    if (providers.gradleProperty("motif.isolatedQa").orNull == "true") {
+        buildTypes.getByName("debug").applicationIdSuffix = ".verify"
+        sourceSets.getByName("debug").manifest.srcFile("src/isolatedQa/AndroidManifest.xml")
+    }
+
     buildTypes {
         create("benchmark") {
             initWith(getByName("release"))

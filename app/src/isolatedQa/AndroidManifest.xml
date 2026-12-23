@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="Motif device check" tools:replace="android:label">
+        <activity android:name="app.motif.player.MainActivity">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+        <activity android:name="app.motif.transfer.OAuthRedirectActivity" tools:node="remove" />
+        <receiver android:name="app.motif.playback.WidgetProvider" tools:node="remove" />
+    </application>
+</manifest>
