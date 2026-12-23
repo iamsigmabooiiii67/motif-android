@@ -75,8 +75,8 @@ jobs:
 
           manifest=$("$tools/aapt2" dump xmltree "$player" --file AndroidManifest.xml)
           [[ $manifest == *'E: application '* ]] || fail "Missing QA application manifest"
-          if grep -E 'android\.intent\.(action\.(MAIN|SEND)|category\.(LEANBACK_)?LAUNCHER)|OAuthRedirectActivity' <<< "$manifest"; then
-            fail "QA player exposes a launcher, share or OAuth entry"
+          if grep -E 'android\.intent\.(action\.(MAIN|SEND)|category\.(LEANBACK_)?LAUNCHER)|OAuthRedirectActivity|WidgetProvider' <<< "$manifest"; then
+            fail "QA player exposes a launcher, share target, OAuth redirect or widget"
           fi
           target=$("$tools/aapt2" dump xmltree "$tests" --file AndroidManifest.xml |
             awk -F'"' '/E: / { instrument = /E: instrumentation / }
@@ -85,11 +85,13 @@ jobs:
 
           certificate() {
             "$tools/apksigner" verify --print-certs "$1" |
-              awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ { print $NF }'
+              awk '/certificate SHA-256 digest:/ { print $NF }'
           }
           player_cert=$(certificate "$player")
           test_cert=$(certificate "$tests")
-          [[ $player_cert =~ ^[[:xdigit:]]{64}$ && $player_cert == "$test_cert" ]] || fail "Missing or mismatched QA signing certificates"
+          [[ $player_cert =~ ^[[:xdigit:]]{64}$ ]] || fail "Expected one SHA-256 certificate digest for the QA player"
+          [[ $test_cert =~ ^[[:xdigit:]]{64}$ ]] || fail "Expected one SHA-256 certificate digest for the instrumentation APK"
+          [[ $player_cert == "$test_cert" ]] || fail "Mismatched QA signing certificates"
 
           stage="$RUNNER_TEMP/motif-qa"
           mkdir "$stage"
