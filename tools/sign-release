@@ -12,18 +12,25 @@ tools="${ANDROID_HOME:?set ANDROID_HOME}/build-tools/37.0.0"
 store="$keydir/motif.p12"
 pass="$keydir/store.pass"
 [[ -r $store && -r $pass && -x $tools/apksigner ]]
-mkdir -p "$root/dist"
 [[ ! -e $out ]] || { echo "Already exists: $out" >&2; exit 1; }
+
+player=(
+    "$compiled/app/build/outputs/apk/release/app-release-unsigned.apk"
+    "$compiled/app/build/outputs/bundle/release/app-release.aab"
+)
+porter=(
+    "$compiled/porter/build/outputs/apk/release/porter-release-unsigned.apk"
+    "$compiled/porter/build/outputs/bundle/release/porter-release.aab"
+)
+python3 "$root/tools/elf_alignment.py" "${player[@]}" "${porter[@]}"
+
+mkdir -p "$root/dist"
 stage=$(mktemp -d "$root/dist/.sign.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 
 sign() {
-    local module=$1 name=$2 package=$3
-    local input="$compiled/$module/build/outputs"
-    local unsigned="$input/apk/release/$module-release-unsigned.apk"
-    local bundle="$input/bundle/release/$module-release.aab"
+    local name=$1 package=$2 unsigned=$3 bundle=$4
     local apk="$stage/$name-$version.apk" aab="$stage/$name-$version.aab"
-    [[ -s $unsigned && -s $bundle ]]
     [[ $("$tools/aapt2" dump packagename "$unsigned") == "$package" ]]
     "$tools/aapt2" dump badging "$unsigned" | grep -F "versionName='$version'" >/dev/null
     "$tools/zipalign" -f -P 16 4 "$unsigned" "$stage/aligned.apk"
@@ -36,8 +43,7 @@ sign() {
     jarsigner -verify "$aab"
 }
 
-sign app Motif app.motif.player
-sign porter Motif-Porter app.motif.porter
-python3 "$root/tools/elf_alignment.py" "$stage/Motif-$version.apk"
+sign Motif app.motif.player "${player[@]}"
+sign Motif-Porter app.motif.porter "${porter[@]}"
 (cd "$stage" && sha256sum Motif-*.apk Motif-*.aab | tee SHA256SUMS)
 mv -T "$stage" "$out"

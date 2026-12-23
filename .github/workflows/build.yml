@@ -28,6 +28,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Test ELF alignment checker
+        run: python3 -m unittest discover -s tools
       - name: Install compile SDK
         run: |
           tools="$ANDROID_HOME/build-tools/37.0.0"
@@ -42,13 +44,13 @@ jobs:
           :app:assembleDebugAndroidTest :benchmark:assembleBenchmark
           :library:testDebugUnitTest :playback:testDebugUnitTest
           :lyrics:testDebugUnitTest :import:testDebugUnitTest :download:testDebugUnitTest
-      - name: Stage unsigned outputs for local signing
-        run: |
-          for app in app porter; do
-            base="$app/build/outputs"
-            test -s "$base/apk/release/$app-release-unsigned.apk"
-            test -s "$base/bundle/release/$app-release.aab"
-          done
+      - name: Check ELF alignment before uploading unsigned releases
+        run: >-
+          python3 tools/elf_alignment.py
+          app/build/outputs/apk/release/app-release-unsigned.apk
+          app/build/outputs/bundle/release/app-release.aab
+          porter/build/outputs/apk/release/porter-release-unsigned.apk
+          porter/build/outputs/bundle/release/porter-release.aab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-${{ github.sha }}
