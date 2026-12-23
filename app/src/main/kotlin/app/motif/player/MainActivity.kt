@@ -53,8 +53,11 @@ class MainActivity : ComponentActivity() {
                 }
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                        if (prefs == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
-                        else MotifNavigation(model, prefs)
+                        when {
+                            prefs == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                            !prefs.setupComplete -> WelcomeScreen(model::completeSetup)
+                            else -> MotifNavigation(model, prefs)
+                        }
                         SnackbarHost(alerts, Modifier.align(Alignment.BottomCenter))
                     }
                 }

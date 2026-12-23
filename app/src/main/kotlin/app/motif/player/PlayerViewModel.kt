@@ -41,15 +41,18 @@ private val Context.options by preferencesDataStore(
 )
 private val themeKey = stringPreferencesKey("theme")
 private val dynamicKey = booleanPreferencesKey("dynamic")
+private val setupKey = booleanPreferencesKey("setup_complete")
 
 internal data class Preferences(
     val mode: ThemeMode = ThemeMode.System,
     val dynamic: Boolean = false,
+    val setupComplete: Boolean = false,
 )
 
 private fun StorePreferences.readPreferences() = Preferences(
     mode = ThemeMode.entries.find { it.name == this[themeKey] } ?: ThemeMode.System,
     dynamic = this[dynamicKey] ?: false,
+    setupComplete = this[setupKey] ?: false,
 )
 
 @HiltViewModel
@@ -110,6 +113,7 @@ internal class PlayerViewModel @Inject constructor(
 
     fun setTheme(theme: ThemeMode) = change { it.copy(mode = theme) }
     fun setDynamic(enabled: Boolean) = change { it.copy(dynamic = enabled) }
+    fun completeSetup() = change { it.copy(setupComplete = true) }
 
     private fun change(update: (Preferences) -> Preferences) {
         viewModelScope.launch {
@@ -118,6 +122,7 @@ internal class PlayerViewModel @Inject constructor(
                     val next = update(data.readPreferences())
                     data[themeKey] = next.mode.name
                     data[dynamicKey] = next.dynamic
+                    data[setupKey] = next.setupComplete
                 }
             } catch (_: IOException) {
                 feedback.send("Couldn't save settings. Check storage and try again.")

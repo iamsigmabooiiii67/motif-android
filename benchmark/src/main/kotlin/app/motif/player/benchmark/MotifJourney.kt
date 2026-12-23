@@ -16,7 +16,12 @@ private fun AccessibilityNodeInfo.hasLabel(label: String): Boolean =
 private fun AccessibilityNodeInfo.isTab(label: String): Boolean =
     hasLabel(label) && (isClickable || isSelected || parent?.let { it.isClickable || it.isSelected } == true)
 
-internal fun MacrobenchmarkScope.awaitHomeTab(): UiObject2 = onElement { isTab(HOME) }
+internal fun MacrobenchmarkScope.awaitHomeTab(): UiObject2 {
+    val first = onElement { isTab(HOME) || hasLabel("Continue") }
+    if (first.text != "Continue") return first
+    first.click()
+    return onElement { isTab(HOME) }
+}
 
 internal fun MacrobenchmarkScope.launchToHome() {
     startActivityAndWait()
