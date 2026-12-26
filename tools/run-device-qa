@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+stage="$RUNNER_TEMP/motif-qa"
+component=app.motif.player.verify.test/androidx.test.runner.AndroidJUnitRunner
+
+adb -e wait-for-device
+page_size=$(adb -e shell getconf PAGE_SIZE | tr -d '\r')
+[[ $page_size == 16384 ]] || { echo "Expected 16384-byte pages, got $page_size" >&2; exit 1; }
+adb -e install "$stage/motif-verify.apk"
+adb -e install "$stage/motif-verify-androidTest.apk"
+
+# FreshInstallTest needs the untouched Welcome screen before either flow configures the app.
+tools/run-emulator-qa fresh "$component"
+tools/run-emulator-qa class "$component" app.motif.player.MotifFlowTest
+tools/run-emulator-qa class "$component" app.motif.player.PlaybackFlowTest
