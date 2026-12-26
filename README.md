@@ -1,6 +1,17 @@
 # Motif
 
-Motif plays music from public YouTube searches, saved playlists and files on your Android device. You don't need an account or the optional Porter app.
+![Motif's musical M on a tangerine sleeve with a vinyl record sliding out to the right](docs/assets/banner.svg)
+
+[![Release v0.1.1](https://img.shields.io/badge/release-v0.1.1-FF702D?labelColor=191A17)](https://github.com/iamsigmabooiiii67/motif-android/releases/tag/v0.1.1)
+[![Build Android on main](https://github.com/iamsigmabooiiii67/motif-android/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/iamsigmabooiiii67/motif-android/actions/workflows/build.yml)
+
+Motif is a music player for Android 8.0 and up. Listen to your files offline or stream public YouTube tracks and playlists without an account. Motif has no ads or usage tracking.
+
+[Install](#install) · [Search](#first-launch-and-search) · [YouTube playlists](#play-a-public-playlist) · [Local music](#play-local-music) · [Privacy](#backup-and-privacy) · [Build](#build-with-github-actions)
+
+- [Match M3U playlists and Spotify exports](#import-playlists) to songs on your phone.
+- [Crossfade local tracks](#library-and-playback) or set the sleep timer to stop after the current song.
+- [Tap a synced lyric](#lyrics) to jump to that line, or time your own lyrics as you listen.
 
 ## Install
 

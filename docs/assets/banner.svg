@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1080" height="324" viewBox="0 0 1080 324" role="img" aria-labelledby="title desc">
+  <title id="title">Motif</title>
+  <desc id="desc">A black record slips out of a tangerine sleeve printed with Motif's musical M.</desc>
+  <defs>
+    <pattern id="dots" patternUnits="userSpaceOnUse" width="14" height="14" fill="#191A17">
+      <circle cx="3.5" cy="3.5" r="2.4"/>
+      <circle cx="10.5" cy="10.5" r="2.4"/>
+    </pattern>
+    <path id="jacket" d="M0 0H655Q667 74 730 87L760 324H0Z"/>
+    <clipPath id="print"><use xlink:href="#jacket"/></clipPath>
+    <path id="wave" d="M308 351C488 351 523 254 651 254C723 254 759 311 823 311"/>
+    <g id="wordmark" fill-rule="evenodd">
+      <g transform="translate(24 458) scale(3.15) translate(-26 -32)">
+        <circle cx="72.5" cy="64" r="5" fill="#E3F264"/>
+        <path d="M26 71V51C26 41.6 33.6 34 43 34C47 34 50.6 35.4 53.5 37.7
+          C56.5 34.2 60.8 32 65.5 32C74.6 32 82 39.4 82 48.5V64
+          C82 69.25 77.75 73.5 72.5 73.5C67.25 73.5 63 69.25 63 64
+          C63 59.25 66.45 55.3 71 54.6V48.5C71 45.46 68.54 43 65.5 43
+          C62.46 43 60 45.46 60 48.5V67L49 73V51C49 47.69 46.31 45 43 45
+          C39.69 45 37 47.69 37 51V65ZM68.75 64a3.75 3.75 0 1 0 7.5 0a3.75 3.75 0 1 0-7.5 0Z"/>
+      </g>
+      <path d="M208 523a66 66 0 1 0 132 0a66 66 0 1 0-132 0ZM247 523a27 27 0 1 0 54 0a27 27 0 1 0-54 0Z
+        M361 425L400 410V460H433V494H400V533Q400 552 420 552H433V588H413Q361 588 361 534V494H346V460H361Z
+        M446 460H486V588H446ZM445 427a21 21 0 1 0 42 0a21 21 0 1 0-42 0Z
+        M516 588V494H499V460H516Q516 408 572 408H595V442H575Q555 442 555 460H590V494H555V588Z"/>
+    </g>
+  </defs>
+
+  <g fill="#191A17">
+    <rect width="1080" height="324" fill="#FFF4D9"/>
+    <rect width="1080" height="324" fill="url(#dots)"/>
+    <g transform="translate(841 158)">
+      <circle r="199" stroke="#FFF4D9" stroke-width="7"/>
+      <path fill="#FFF4D9" opacity=".13" d="M0 0L-133-137A191 191 0 0 1-66-179ZM0 0L133 137A191 191 0 0 1 66 179Z"/>
+      <g fill="none" stroke="#FFF4D9" stroke-width="1.6" opacity=".42">
+        <circle r="191"/>
+        <circle r="182"/><circle r="176"/><circle r="170"/><circle r="164"/><circle r="158"/>
+        <circle r="146"/><circle r="140"/><circle r="134"/><circle r="128"/><circle r="122"/>
+        <circle r="110"/><circle r="104"/><circle r="98"/><circle r="92"/><circle r="86"/>
+      </g>
+      <g transform="rotate(14) scale(.75)">
+        <circle r="103" fill="#FFF4D9"/>
+        <circle r="100" fill="#E3F264"/>
+        <path fill="#FF702D" d="M-100 0H100A100 100 0 0 1-100 0Z"/>
+        <circle r="89" fill="none" stroke="#191A17" stroke-width="2"/>
+        <path fill-rule="evenodd" d="M-22-25L-6-66H6L22-25H9L7-32H-7L-9-25ZM-4-41H4L0-53Z
+          M-39 34H39V40H-39ZM-25 47H25V51H-25Z"/>
+        <circle r="14" stroke="#FFF4D9" stroke-width="6"/>
+      </g>
+    </g>
+
+    <use xlink:href="#jacket" x="5" fill="#FFF4D9"/>
+    <g clip-path="url(#print)">
+      <use xlink:href="#jacket" fill="#FF702D"/>
+      <circle cx="62" cy="-26" r="141" fill="#E3F264"/>
+      <g transform="translate(68 51)" stroke="#191A17" stroke-width="9">
+        <path id="rays" d="M-36 0H36M0-36V36"/>
+        <use xlink:href="#rays" transform="rotate(30)"/>
+        <use xlink:href="#rays" transform="rotate(60)"/>
+      </g>
+      <circle cx="460" cy="345" r="76" fill="#FFF4D9"/>
+      <circle cx="460" cy="345" r="76" fill="url(#dots)"/>
+      <use xlink:href="#wave" stroke="#191A17" stroke-width="100" fill="none" y="50"/>
+      <g fill="none" stroke="#FFF4D9" stroke-width="3">
+        <use xlink:href="#wave" y="12"/><use xlink:href="#wave" y="24"/>
+        <use xlink:href="#wave" y="36"/><use xlink:href="#wave" y="48"/>
+        <use xlink:href="#wave" y="60"/>
+      </g>
+      <g transform="translate(353 160) rotate(-5) translate(-309 -498)">
+        <use xlink:href="#wordmark" x="4" y="5" fill="#FFF4D9"/>
+        <use xlink:href="#wordmark"/>
+      </g>
+    </g>
+  </g>
+</svg>
