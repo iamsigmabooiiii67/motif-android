@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a problem with Motif or Motif Porter.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Use fictional examples. Leave out personal data, device IDs, private links, logs, tokens, passwords and signing keys. Never attach backups or account exports.
+  - type: input
+    id: versions
+    attributes:
+      label: App name, app version and Android version
+      placeholder: Motif player 0.1.1 on Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce the problem?
+      description: Start with the screen you opened and list what you tapped.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened instead?
+      description: Describe any error in your own words.
+    validations:
+      required: true

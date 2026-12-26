@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a change to Motif or Motif Porter.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This request is public. Use fictional examples. Leave out personal data, device IDs, private links, logs, tokens, passwords and signing keys. Never attach backups or account exports.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Name the app or screen and describe what gets in your way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What change would help?
+      description: Give an example of how you would use it.
+    validations:
+      required: true

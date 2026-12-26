@@ -17,7 +17,7 @@ keytool -genkeypair -storetype PKCS12 -alias motif -keyalg RSA -keysize 4096 \
 
 ## Download and sign the GitHub Actions build
 
-Check out the exact release commit and [find its Build Android run](../README.md#build-with-github-actions). Set `RUN_ID` to the run's numeric `databaseId`. You need JDK 21, Android build tools 37.0.0, Python 3.12 and authenticated GitHub CLI access to the repository.
+Check out the exact release commit and [find its Build Android run](building.md#verify-the-run). Set `RUN_ID` to the run's numeric `databaseId`. You need JDK 21, Android build tools 37.0.0, Python 3.12 and authenticated GitHub CLI access to the repository.
 
 Run this from the repository root. The check stops before download unless **Build Android** succeeded for the full SHA of `HEAD`.
 
