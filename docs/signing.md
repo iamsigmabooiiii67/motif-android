@@ -1,6 +1,6 @@
 # Sign an Android release
 
-All Android builds run in GitHub Actions. For local signing, use only the unsigned APKs and Android App Bundles downloaded from **Build Android**. Keep keystores, passwords and tokens private. Publish only the signed outputs in `dist/<version>/` and `SHA256SUMS` to the private release.
+All Android builds run in GitHub Actions. For local signing, use only the unsigned APKs and Android App Bundles downloaded from **Build Android**. Keep keystores, passwords and tokens private. Publish only the signed APKs, signed bundles and `SHA256SUMS` from `dist/<version>/` to GitHub Releases.
 
 ## Signing identity
 
@@ -15,7 +15,7 @@ keytool -genkeypair -storetype PKCS12 -alias motif -keyalg RSA -keysize 4096 \
   -keystore "$MOTIF_SIGNING_DIR/motif.p12" -storepass:file "$MOTIF_SIGNING_DIR/store.pass"
 ```
 
-## Use the private build
+## Download and sign the GitHub Actions build
 
 Check out the exact release commit and [find its Build Android run](../README.md#build-with-github-actions). Set `RUN_ID` to the run's numeric `databaseId`. You need JDK 21, Android build tools 37.0.0, Python 3.12 and authenticated GitHub CLI access to the repository.
 
@@ -49,5 +49,7 @@ To repeat the check on signed files, run `python3 tools/elf_alignment.py dist/0.
 The signing script also checks package IDs, version names, APK signing certificates, bundle signatures and ZIP alignment. The store uses the alias `motif`. The script won't overwrite a previous output directory.
 
 Download all five release assets into an empty directory to verify them with `sha256sum -c SHA256SUMS`. For a certificate fingerprint use `"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs Motif-0.1.1.apk`. The same command for Porter prints the SHA-1 fingerprint for optional Spotify registration.
+
+After verifying each release, update the [README](../README.md) links for both APKs, `SHA256SUMS` and the release notes to match the published tag and filenames. Update the release badge's alt text, image URL and link to the same version.
 
 For a bad build, take the release out of distribution and ship a corrected build signed with the same key and a higher `versionCode`. Uninstalling to downgrade erases app-private data. Save a library backup first if the app opens.

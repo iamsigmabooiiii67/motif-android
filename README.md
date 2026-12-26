@@ -5,7 +5,11 @@
 [![Release v0.1.1](https://img.shields.io/badge/release-v0.1.1-FF702D?labelColor=191A17)](https://github.com/iamsigmabooiiii67/motif-android/releases/tag/v0.1.1)
 [![Build Android on main](https://github.com/iamsigmabooiiii67/motif-android/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/iamsigmabooiiii67/motif-android/actions/workflows/build.yml)
 
-Motif is a music player for Android 8.0 and up. Listen to your files offline or stream public YouTube tracks and playlists without an account. Motif has no ads or usage tracking.
+**[Download the Motif player for Android (signed APK, v0.1.1)](https://github.com/iamsigmabooiiii67/motif-android/releases/download/v0.1.1/Motif-0.1.1.apk)**
+
+[Optional Motif Porter APK](https://github.com/iamsigmabooiiii67/motif-android/releases/download/v0.1.1/Motif-Porter-0.1.1.apk) · [SHA256SUMS](https://github.com/iamsigmabooiiii67/motif-android/releases/download/v0.1.1/SHA256SUMS) · [Release notes](https://github.com/iamsigmabooiiii67/motif-android/releases/tag/v0.1.1)
+
+Motif is a music player for Android. Listen to your files offline or stream public YouTube tracks and playlists without an account. Motif has no ads or usage tracking.
 
 [Install](#install) · [Search](#first-launch-and-search) · [YouTube playlists](#play-a-public-playlist) · [Local music](#play-local-music) · [Privacy](#backup-and-privacy) · [Build](#build-with-github-actions)
 
@@ -15,14 +19,11 @@ Motif is a music player for Android 8.0 and up. Listen to your files offline or 
 
 ## Install
 
-Get the APK from [GitHub Releases](https://github.com/iamsigmabooiiii67/motif-android/releases). See the release notes for device QA and known issues.
+Both apps require Android 8.0 or newer. The player needs a 64-bit ARM (`arm64-v8a`) or 64-bit x86 (`x86_64`) device. The optional [Motif Porter](porter/README.md) app opens playlist links in Motif and exports Spotify playlists as JSON.
 
-| APK | Purpose |
-| --- | --- |
-| `Motif-0.1.1.apk` | The player. Requires `arm64-v8a` or `x86_64` (64-bit). |
-| `Motif-Porter-0.1.1.apk` | Optional link handoff and Spotify JSON export. |
+Open the signed APK and allow installs from your browser or file manager if prompted. Android can't install app bundles (`.aab`) or unsigned builds directly.
 
-Both apps require Android 8.0 (API 26) or newer and target API 36. Open the downloaded APK and allow installation from your browser or file manager if Android asks. An `.aab` is an Android App Bundle and can't be installed directly.
+Updates require a compatible signing certificate. Uninstalling erases the app's private data, so [back up your library](#backup-and-privacy) first.
 
 ## First launch and search
 
